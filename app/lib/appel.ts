@@ -1,11 +1,9 @@
 // Données de l'appel : le cours actuel d'un enseignant + les élèves concernés.
 // À n'utiliser que côté serveur (Server Components, Server Actions, routes).
 
-import postgres from 'postgres';
 import { getCoursActuel, type CoursActuel } from './calendar';
+import { sql } from './db';
 import type { Etudiant } from './definitions';
-
-const sql = postgres(process.env.POSTGRES_URL!, { ssl: 'require', prepare: false });
 
 export type EleveAppel = Pick<Etudiant, 'id' | 'nom' | 'prenom' | 'groupe' | 'alternant'>;
 

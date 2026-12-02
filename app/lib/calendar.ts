@@ -32,6 +32,20 @@ export function cleJour(date: Date): string {
   return formateurJour.format(date);
 }
 
+/**
+ * Lit « 2026-11-17T15:10 » comme une heure de Paris (+01:00 l'hiver, +02:00 l'été).
+ * Sert à simuler un autre moment en développement (`?quand=`).
+ */
+export function lireDateParis(dateLocale: string): Date {
+  const approx = new Date(`${dateLocale}:00Z`);
+  const nom = new Intl.DateTimeFormat('en-US', { timeZone: FUSEAU, timeZoneName: 'shortOffset' })
+    .formatToParts(approx)
+    .find((p) => p.type === 'timeZoneName')?.value; // « GMT+1 »
+  const heures = Number(nom?.replace('GMT', '') || 0);
+  const decalage = `${heures >= 0 ? '+' : '-'}${String(Math.abs(heures)).padStart(2, '0')}:00`;
+  return new Date(`${dateLocale}:00${decalage}`);
+}
+
 // ------------------------------------------------------------------
 // Chargement
 // ------------------------------------------------------------------
