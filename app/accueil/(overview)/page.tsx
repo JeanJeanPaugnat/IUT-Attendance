@@ -6,7 +6,7 @@ import { getEnseignantConnecte } from "@/app/lib/enseignants";
 import { EtatVide } from "@/components/EtatVide";
 import { Entete } from "@/components/navigation/Entete";
 import { CarteCours } from "@/components/planning/CarteCours";
-import { ListeEleves } from "@/components/student/ListeEleves";
+import { FormulaireAppel } from "@/components/student/FormulaireAppel";
 
 export const metadata: Metadata = { title: "Accueil" };
 
@@ -41,7 +41,7 @@ export default async function Page({ searchParams }: PageProps) {
   const coursActuel = await getCoursAvecEleves(enseignant.nomIcs, maintenant);
 
   return (
-    <main className="mx-auto min-h-dvh max-w-2xl space-y-6 p-4 pb-28">
+    <main className="mx-auto min-h-dvh max-w-2xl space-y-6 p-4 pb-0">
       <Entete prenom={enseignant.prenom} nom={enseignant.nom} date={maintenant} />
 
       {coursActuel ? (
@@ -52,7 +52,13 @@ export default async function Page({ searchParams }: PageProps) {
             nombreEleves={coursActuel.eleves.length}
           />
           {coursActuel.eleves.length ? (
-            <ListeEleves eleves={coursActuel.eleves} />
+            <FormulaireAppel
+              // Nouvelle clé = formulaire réinitialisé quand le cours change.
+              key={coursActuel.cours.uid}
+              coursUid={coursActuel.cours.uid}
+              eleves={coursActuel.eleves}
+              presences={coursActuel.presences}
+            />
           ) : (
             <EtatVide icone={Users} titre="Aucun élève inscrit à ce cours" />
           )}
