@@ -3,6 +3,7 @@ import { CalendarX2, UserX, Users } from "lucide-react";
 import { getCoursAvecEleves } from "@/app/lib/appel";
 import { lireDateParis } from "@/app/lib/calendar";
 import { getEnseignantConnecte } from "@/app/lib/enseignants";
+import { PanneauTest } from "@/components/dev/PanneauTest";
 import { EtatVide } from "@/components/EtatVide";
 import { Entete } from "@/components/navigation/Entete";
 import { CarteCours } from "@/components/planning/CarteCours";
@@ -28,7 +29,8 @@ export default async function Page({ searchParams }: PageProps) {
 
   if (!enseignant) {
     return (
-      <main className="mx-auto min-h-dvh max-w-2xl p-4">
+      <main className="mx-auto min-h-dvh max-w-2xl space-y-6 p-4">
+        <PanneauTest prof={prof ?? null} maintenant={maintenant} />
         <EtatVide
           icone={UserX}
           titre="Enseignant introuvable"
@@ -42,6 +44,7 @@ export default async function Page({ searchParams }: PageProps) {
 
   return (
     <main className="mx-auto min-h-dvh max-w-2xl space-y-6 p-4 pb-0">
+      <PanneauTest prof={enseignant.nomIcs} maintenant={maintenant} />
       <Entete prenom={enseignant.prenom} nom={enseignant.nom} date={maintenant} />
 
       {coursActuel ? (

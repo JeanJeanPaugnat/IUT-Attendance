@@ -24,3 +24,12 @@ export async function getEnseignantConnecte(prof?: string): Promise<Enseignant |
     (process.env.NODE_ENV !== 'production' && prof) || process.env.ENSEIGNANT_DEMO;
   return nomIcs ? getEnseignantParNomIcs(nomIcs) : null;
 }
+
+/** Tous les enseignants présents dans l'ICS, triés par nom (ex. pour le panneau de test). */
+export async function getEnseignants(): Promise<Enseignant[]> {
+  return sql<Enseignant[]>`
+    SELECT id, nom, prenom, email, nom_ics AS "nomIcs"
+    FROM enseignants
+    WHERE nom_ics IS NOT NULL
+    ORDER BY nom, prenom`;
+}
