@@ -53,3 +53,11 @@ export type Enseignant = {
   nomIcs: string;
 
 };
+
+// ------------------------------------------------------------------
+// Appel — statut d'un élève pour un cours (colonne `presences.statut`)
+// ------------------------------------------------------------------
+
+export const STATUTS_PRESENCE = ['present', 'retard', 'absent'] as const;
+
+export type StatutPresence = (typeof STATUTS_PRESENCE)[number];
