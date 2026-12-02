@@ -7,10 +7,8 @@
 // 2. récupère les élèves correspondants dans Supabase (annee + groupes)
 // À supprimer (ou laisser : elle renvoie 404 en production).
 
-import postgres from 'postgres';
-import { getCoursActuel, getCoursEnseignant } from '@/app/lib/calendar';
-
-const sql = postgres(process.env.POSTGRES_URL!, { ssl: 'require', prepare: false });
+import { getCoursActuel, getCoursEnseignant, lireDateParis } from '@/app/lib/calendar';
+import { sql } from '@/app/lib/db';
 
 export async function GET(request: Request) {
   if (process.env.NODE_ENV === 'production') {
@@ -24,7 +22,7 @@ export async function GET(request: Request) {
   }
   // « 2026-11-17T15:10 » est lu en heure de Paris ; sans paramètre = maintenant.
   const quand = params.get('quand');
-  const maintenant = quand ? new Date(`${quand}:00${decalageParis(quand)}`) : new Date();
+  const maintenant = quand ? lireDateParis(quand) : new Date();
 
   const debut = performance.now();
 
@@ -78,12 +76,3 @@ function resumer(c: Awaited<ReturnType<typeof getCoursEnseignant>>[number]) {
   };
 }
 
-/** « +01:00 » en hiver, « +02:00 » en été, pour lire ?quand= en heure de Paris. */
-function decalageParis(dateLocale: string): string {
-  const approx = new Date(`${dateLocale}:00Z`);
-  const nom = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Paris', timeZoneName: 'shortOffset' })
-    .formatToParts(approx)
-    .find((p) => p.type === 'timeZoneName')?.value; // « GMT+1 »
-  const heures = Number(nom?.replace('GMT', '') || 0);
-  return `${heures >= 0 ? '+' : '-'}${String(Math.abs(heures)).padStart(2, '0')}:00`;
-}
