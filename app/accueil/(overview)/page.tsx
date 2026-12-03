@@ -60,7 +60,7 @@ export default async function Page({ searchParams }: PageProps) {
               key={coursActuel.cours.uid}
               coursUid={coursActuel.cours.uid}
               eleves={coursActuel.eleves}
-              presences={coursActuel.presences}
+              appel={coursActuel.appel}
             />
           ) : (
             <EtatVide icone={Users} titre="Aucun élève inscrit à ce cours" />
