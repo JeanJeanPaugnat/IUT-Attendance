@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { CircleAlert, CircleCheck, Users } from "lucide-react";
 import { enregistrerAppel } from "@/app/lib/actions";
-import type { EleveAppel, Presences } from "@/app/lib/appel";
+import type { Appel, EleveAppel } from "@/app/lib/appel";
 import type { StatutPresence } from "@/app/lib/definitions";
 import { Button } from "@/components/ui/button";
 import { LigneAppel } from "./LigneAppel";
@@ -16,20 +16,20 @@ function pluriel(nombre: number, mot: string): string {
 interface FormulaireAppelProps {
   coursUid: string;
   eleves: EleveAppel[];
-  /** Appel déjà enregistré (vide si l'appel n'a pas encore été fait). */
-  presences: Presences;
+  /** Appel déjà enregistré (fait ou non, et ses retards / absences). */
+  appel: Appel;
 }
 
-export function FormulaireAppel({ coursUid, eleves, presences }: FormulaireAppelProps) {
+export function FormulaireAppel({ coursUid, eleves, appel }: FormulaireAppelProps) {
   // Tout le monde est présent par défaut : l'enseignant ne touche que les exceptions.
   const [statuts, setStatuts] = useState<Record<string, StatutPresence>>(() =>
-    Object.fromEntries(eleves.map((e) => [e.id, presences[e.id] ?? "present"]))
+    Object.fromEntries(eleves.map((e) => [e.id, appel.presences[e.id] ?? "present"]))
   );
   const [etat, action, enCours] = useActionState(
     enregistrerAppel.bind(null, coursUid),
     null
   );
-  const dejaFait = Object.keys(presences).length > 0;
+  const dejaFait = appel.fait;
 
   function changerStatut(id: string, statut: StatutPresence) {
     setStatuts((precedents) => ({ ...precedents, [id]: statut }));

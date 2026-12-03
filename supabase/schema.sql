@@ -1,0 +1,98 @@
+-- =============================================================
+--  IUT Attendance — schéma de la base (Supabase / Postgres)
+--  À exécuter dans Supabase > SQL Editor > New query > Run.
+--  Le script peut être relancé sans erreur (IF NOT EXISTS).
+-- =============================================================
+
+
+-- -------------------------------------------------------------
+--  Enseignants (titulaires et vacataires)
+-- -------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS enseignants (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  nom           TEXT NOT NULL,
+  prenom        TEXT NOT NULL,
+  email         TEXT NOT NULL UNIQUE,         -- identifiant de connexion
+  -- Hash bcrypt, jamais en clair. NULL = compte pas encore activé (ne peut pas se connecter).
+  mot_de_passe  TEXT,
+  -- Nom exactement tel qu'il apparaît dans l'ICS ADE, ex. 'THARAUD Sébastien'.
+  -- C'est cette colonne qui fait le lien entre un cours et un enseignant.
+  nom_ics       TEXT UNIQUE,
+  role          TEXT NOT NULL DEFAULT 'enseignant'
+                CHECK (role IN ('enseignant', 'admin')),
+  cree_le       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+
+-- -------------------------------------------------------------
+--  Étudiants
+-- -------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS etudiants (
+  id       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  nom      TEXT NOT NULL,
+  prenom   TEXT NOT NULL,
+  email    TEXT UNIQUE,
+  annee    SMALLINT NOT NULL CHECK (annee BETWEEN 1 AND 3),   -- 1 = BUT1, 2 = BUT2, 3 = BUT3
+  groupe   TEXT NOT NULL CHECK (groupe ~ '^G[1-4]$'),         -- 'G1' … 'G4'
+  alternant BOOLEAN NOT NULL DEFAULT false,                  -- mention « - CA » des listes
+  cree_le  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (nom, prenom, annee)                                -- permet de relancer l'import
+);
+
+-- Mises à jour si la table existait déjà avant ces colonnes / contraintes
+ALTER TABLE enseignants ALTER COLUMN mot_de_passe DROP NOT NULL;
+ALTER TABLE etudiants ADD COLUMN IF NOT EXISTS alternant BOOLEAN NOT NULL DEFAULT false;
+DO $$ BEGIN
+  ALTER TABLE etudiants ADD CONSTRAINT etudiants_nom_prenom_annee_key UNIQUE (nom, prenom, annee);
+EXCEPTION WHEN duplicate_table OR duplicate_object THEN NULL;
+END $$;
+
+-- Requête principale : « les élèves de BUT3 en G1 ou G2 »
+CREATE INDEX IF NOT EXISTS etudiants_annee_groupe_idx ON etudiants (annee, groupe);
+
+
+-- -------------------------------------------------------------
+--  Appels : 1 ligne par cours dont l'appel a été fait.
+--  Les cours ne sont pas stockés : ils sont lus à la volée dans l'ICS.
+--  On garde une copie (code, type, début) au moment de l'appel pour
+--  que l'historique reste lisible si le cours change ou disparaît d'ADE.
+-- -------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS appels (
+  cours_uid    TEXT PRIMARY KEY,               -- UID de l'événement ICS
+  cours_code   TEXT NOT NULL,                  -- ex. 'R5.DWeb-DI.06'
+  cours_type   TEXT NOT NULL,                  -- 'CM' | 'TD' | 'TP'
+  cours_debut  TIMESTAMPTZ NOT NULL,
+  saisi_par    UUID REFERENCES enseignants (id) ON DELETE SET NULL,
+  saisi_le     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Bilans : « absences de la semaine »
+CREATE INDEX IF NOT EXISTS appels_debut_idx ON appels (cours_debut);
+
+
+-- -------------------------------------------------------------
+--  Présences : UNIQUEMENT les exceptions (retards et absences).
+--  Un élève inscrit au cours sans ligne ici était présent.
+-- -------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS presences (
+  cours_uid    TEXT NOT NULL REFERENCES appels (cours_uid) ON DELETE CASCADE,
+  etudiant_id  UUID NOT NULL REFERENCES etudiants (id) ON DELETE CASCADE,
+  statut       TEXT NOT NULL
+               CHECK (statut IN ('absent', 'retard', 'excuse')),
+  PRIMARY KEY (cours_uid, etudiant_id)        -- un seul statut par élève et par cours
+);
+
+-- Bilans : « toutes les absences d'un élève »
+CREATE INDEX IF NOT EXISTS presences_etudiant_idx ON presences (etudiant_id);
+
+
+-- -------------------------------------------------------------
+--  Sécurité : on bloque l'API publique de Supabase sur ces tables.
+--  RLS activé SANS aucune policy = personne n'y accède via l'API REST
+--  (clé anon). L'app Next.js se connecte en Postgres direct et n'est
+--  pas concernée : elle garde un accès complet.
+-- -------------------------------------------------------------
+ALTER TABLE enseignants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE etudiants   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE appels      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE presences   ENABLE ROW LEVEL SECURITY;

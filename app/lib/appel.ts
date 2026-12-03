@@ -7,10 +7,16 @@ import type { Cours, Etudiant, StatutPresence } from './definitions';
 
 export type EleveAppel = Pick<Etudiant, 'id' | 'nom' | 'prenom' | 'groupe' | 'alternant'>;
 
-/** Statut déjà enregistré de chaque élève (id -> statut). Vide si l'appel n'a pas été fait. */
+/**
+ * Retards et absences enregistrés (id élève -> statut).
+ * Un élève absent de cet objet était présent (seules les exceptions sont stockées).
+ */
 export type Presences = Record<string, StatutPresence>;
 
-export type CoursAvecEleves = CoursActuel & { eleves: EleveAppel[]; presences: Presences };
+/** L'appel d'un cours : déjà fait ou non, et ses exceptions. */
+export type Appel = { fait: boolean; presences: Presences };
+
+export type CoursAvecEleves = CoursActuel & { eleves: EleveAppel[]; appel: Appel };
 
 /** Les élèves concernés par un cours. Pas de groupe dans l'ICS = toute la promo (CM). */
 export async function getElevesDuCours(cours: Pick<Cours, 'annee' | 'groupes'>): Promise<EleveAppel[]> {
@@ -27,11 +33,16 @@ export async function getElevesDuCours(cours: Pick<Cours, 'annee' | 'groupes'>):
         ORDER BY nom, prenom`;
 }
 
-/** L'appel déjà enregistré pour un cours. */
-export async function getPresences(coursUid: string): Promise<Presences> {
-  const lignes = await sql<{ etudiant_id: string; statut: StatutPresence }[]>`
-    SELECT etudiant_id, statut FROM presences WHERE cours_uid = ${coursUid}`;
-  return Object.fromEntries(lignes.map((l) => [l.etudiant_id, l.statut]));
+/** L'appel enregistré pour un cours (une seule requête : l'appel + ses exceptions). */
+export async function getAppel(coursUid: string): Promise<Appel> {
+  const lignes = await sql<{ etudiant_id: string | null; statut: StatutPresence | null }[]>`
+    SELECT p.etudiant_id, p.statut
+    FROM appels a
+    LEFT JOIN presences p USING (cours_uid)
+    WHERE a.cours_uid = ${coursUid}`;
+  const presences: Presences = {};
+  for (const l of lignes) if (l.etudiant_id && l.statut) presences[l.etudiant_id] = l.statut;
+  return { fait: lignes.length > 0, presences };
 }
 
 /**
@@ -45,9 +56,9 @@ export async function getCoursAvecEleves(
   const actuel = await getCoursActuel(nomIcs, maintenant);
   if (!actuel) return null;
 
-  const [eleves, presences] = await Promise.all([
+  const [eleves, appel] = await Promise.all([
     getElevesDuCours(actuel.cours),
-    getPresences(actuel.cours.uid),
+    getAppel(actuel.cours.uid),
   ]);
-  return { ...actuel, eleves, presences };
+  return { ...actuel, eleves, appel };
 }
