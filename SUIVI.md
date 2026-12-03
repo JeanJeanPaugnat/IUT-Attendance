@@ -17,13 +17,19 @@
 - Table `presences` : 1 ligne par élève en retard ou absent.
 - `supabase/schema.sql` et `supabase/migrations/` sont versionnés (`seed.sql` reste ignoré).
 
+## Photos des étudiants
+- Photos dans le bucket Supabase **privé** `photos-etudiant` (fichiers `<uuid étudiant>.png`).
+- Affichées via la route `/photos/<id>` : le navigateur ne voit jamais l'adresse Supabase ni la clé.
+- Pas de photo = initiales à la place.
+- Nécessite `SUPABASE_URL` et `SUPABASE_SECRET_KEY` dans le `.env` (clé secrète : serveur uniquement).
+
 ## Pour tester (dev uniquement)
 - Panneau « Mode test » en haut de `/accueil` : choisir le prof, la date et l'heure.
 - Ou directement dans l'URL : `/accueil?prof=MORA Frédéric&quand=2026-12-03T10:05`.
 
 ## Provisoire
 - Pas encore de connexion : le prof affiché vient de `ENSEIGNANT_DEMO` dans le `.env`.
-- N'importe qui peut donc enregistrer un appel pour l'instant (à corriger à l'étape 3).
+- N'importe qui peut donc enregistrer un appel ou voir les photos pour l'instant (à corriger à l'étape 3).
 
 ## À venir
 - Étape 3 : connexion simple et rapide (proposition : Magic Link, puis Passkeys).

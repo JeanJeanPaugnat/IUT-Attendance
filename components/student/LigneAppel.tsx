@@ -1,4 +1,4 @@
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import type { EleveAppel } from "@/app/lib/appel";
 import type { StatutPresence } from "@/app/lib/definitions";
@@ -44,7 +44,10 @@ export function LigneAppel({ eleve, statut, onChange }: LigneAppelProps) {
 
   return (
     <li className={cn("flex items-center gap-3 p-3 transition-colors", FOND_LIGNE[statut])}>
-      <Avatar className="size-10 max-sm:hidden">
+      <Avatar className="size-12">
+        {eleve.aPhoto && (
+          <AvatarImage src={`/photos/${eleve.id}`} alt="" loading="lazy" />
+        )}
         <AvatarFallback>{initiales(eleve.prenom, eleve.nom)}</AvatarFallback>
       </Avatar>
 
