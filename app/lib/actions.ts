@@ -1,20 +1,35 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import bcrypt from 'bcrypt';
 import { AuthError } from 'next-auth';
 import { z } from 'zod';
+import type {
+  AuthenticationResponseJSON,
+  PublicKeyCredentialCreationOptionsJSON,
+  PublicKeyCredentialRequestOptionsJSON,
+  RegistrationResponseJSON,
+} from '@simplewebauthn/types';
 import { signIn, signOut } from '@/auth';
 import { getElevesDuCours } from './appel';
 import { estAppelable, getCoursParUid } from './calendar';
+import {
+  consommerLienActivation,
+  creerCompte,
+  creerLienActivation,
+  getEnseignantParJeton,
+} from './comptes';
 import { sql } from './db';
 import { STATUTS_PRESENCE, type StatutPresence } from './definitions';
 import { getCompteConnecte } from './enseignants';
+import { enregistrerCreation, optionsConnexion, optionsCreation } from './passkeys';
+
+/** Résultat affiché sous un formulaire (null = rien encore envoyé). */
+export type EtatAction = { succes: boolean; message: string } | null;
 
 // ------------------------------------------------------------------
 // Appel
 // ------------------------------------------------------------------
-
-export type EtatAppel = { succes: boolean; message: string } | null;
 
 const StatutSchema = z.enum(STATUTS_PRESENCE);
 
@@ -26,9 +41,9 @@ const StatutSchema = z.enum(STATUTS_PRESENCE);
  */
 export async function enregistrerAppel(
   coursUid: string,
-  _etatPrecedent: EtatAppel,
+  _etatPrecedent: EtatAction,
   formData: FormData,
-): Promise<EtatAppel> {
+): Promise<EtatAction> {
   const compte = await getCompteConnecte();
   if (!compte) return { succes: false, message: 'Session expirée : reconnectez-vous.' };
 
@@ -108,4 +123,151 @@ export async function seConnecter(
 
 export async function seDeconnecter() {
   await signOut({ redirectTo: '/login' });
+}
+
+// ------------------------------------------------------------------
+// Passkeys
+// ------------------------------------------------------------------
+
+/** Étape 1 de la connexion : le serveur prépare un challenge que l'appareil devra signer. */
+export async function demarrerConnexionPasskey(): Promise<PublicKeyCredentialRequestOptionsJSON> {
+  return optionsConnexion();
+}
+
+/** Étape 2 : NextAuth vérifie la signature (provider « passkey » dans auth.ts) et ouvre la session. */
+export async function seConnecterAvecPasskey(
+  reponse: AuthenticationResponseJSON,
+  redirectTo: string,
+): Promise<string | undefined> {
+  try {
+    await signIn('passkey', { reponse: JSON.stringify(reponse), redirectTo });
+  } catch (erreur) {
+    if (erreur instanceof AuthError) {
+      return 'Passkey non reconnue. Utilisez votre mot de passe ou demandez un nouveau lien à un admin.';
+    }
+    throw erreur;
+  }
+}
+
+/** Le titulaire de la future passkey : via le lien d'activation, sinon le compte connecté. */
+async function getTitulaire(jeton: string | null) {
+  return jeton ? getEnseignantParJeton(jeton) : getCompteConnecte();
+}
+
+export async function demarrerCreationPasskey(
+  jeton: string | null,
+): Promise<PublicKeyCredentialCreationOptionsJSON | null> {
+  const titulaire = await getTitulaire(jeton);
+  return titulaire ? optionsCreation(titulaire) : null;
+}
+
+export async function terminerCreationPasskey(
+  jeton: string | null,
+  reponse: RegistrationResponseJSON,
+): Promise<EtatAction> {
+  const titulaire = await getTitulaire(jeton);
+  if (!titulaire) return { succes: false, message: 'Lien expiré ou session terminée.' };
+
+  if (!(await enregistrerCreation(titulaire.id, reponse))) {
+    return { succes: false, message: 'La passkey n’a pas pu être créée, réessayez.' };
+  }
+  if (jeton) await consommerLienActivation(titulaire.id);
+  revalidatePath('/accueil');
+  return { succes: true, message: 'Passkey créée.' };
+}
+
+// ------------------------------------------------------------------
+// Activation d'un compte avec un mot de passe (alternative à la passkey)
+// ------------------------------------------------------------------
+
+const MotDePasseSchema = z.string().min(8, 'Le mot de passe doit faire au moins 8 caractères.');
+
+export async function activerAvecMotDePasse(
+  jeton: string,
+  _etatPrecedent: string | undefined,
+  formData: FormData,
+): Promise<string | undefined> {
+  const enseignant = await getEnseignantParJeton(jeton);
+  if (!enseignant) return 'Ce lien a expiré. Demandez-en un nouveau à un admin.';
+
+  const motDePasse = MotDePasseSchema.safeParse(formData.get('password'));
+  if (!motDePasse.success) return motDePasse.error.issues[0].message;
+
+  await sql`
+    UPDATE enseignants SET mot_de_passe = ${await bcrypt.hash(motDePasse.data, 10)}
+    WHERE id = ${enseignant.id}`;
+  await consommerLienActivation(enseignant.id);
+  // Connexion directe : pas besoin de retaper ses identifiants.
+  await signIn('credentials', {
+    email: enseignant.email,
+    password: motDePasse.data,
+    redirectTo: '/accueil',
+  });
+}
+
+// ------------------------------------------------------------------
+// Administration des comptes (admins uniquement)
+// ------------------------------------------------------------------
+
+export type EtatLien = { succes: boolean; message: string; lien?: string } | null;
+
+async function estAdmin(): Promise<boolean> {
+  return (await getCompteConnecte())?.role === 'admin';
+}
+
+const NouveauCompteSchema = z.object({
+  prenom: z.string().trim().min(1, 'Le prénom est obligatoire.'),
+  nom: z.string().trim().min(1, 'Le nom est obligatoire.'),
+  email: z.string().trim().toLowerCase().email('Email invalide.'),
+  nomIcs: z.string().trim(),
+  admin: z.boolean(),
+});
+
+export async function creerCompteEnseignant(
+  _etatPrecedent: EtatLien,
+  formData: FormData,
+): Promise<EtatLien> {
+  if (!(await estAdmin())) return { succes: false, message: 'Réservé aux administrateurs.' };
+
+  const donnees = NouveauCompteSchema.safeParse({
+    prenom: formData.get('prenom') ?? '',
+    nom: formData.get('nom') ?? '',
+    email: formData.get('email') ?? '',
+    nomIcs: formData.get('nomIcs') ?? '',
+    admin: formData.get('admin') === 'on',
+  });
+  if (!donnees.success) return { succes: false, message: donnees.error.issues[0].message };
+
+  const { prenom, email, admin } = donnees.data;
+  const nom = donnees.data.nom.toUpperCase();
+  const id = await creerCompte({
+    prenom,
+    nom,
+    email,
+    // Dans ADE, les enseignants sont écrits « NOM Prénom ».
+    nomIcs: donnees.data.nomIcs || `${nom} ${prenom}`,
+    role: admin ? 'admin' : 'enseignant',
+  });
+  if (!id) return { succes: false, message: 'Un compte existe déjà avec cet email ou ce nom ADE.' };
+
+  revalidatePath('/admin/comptes');
+  return {
+    succes: true,
+    message: `Compte créé. Envoyez ce lien à ${prenom} (valable 7 jours) :`,
+    lien: await creerLienActivation(id),
+  };
+}
+
+export async function genererLienActivation(
+  enseignantId: string,
+  _etatPrecedent: EtatLien,
+): Promise<EtatLien> {
+  if (!(await estAdmin())) return { succes: false, message: 'Réservé aux administrateurs.' };
+
+  const id = z.string().uuid().safeParse(enseignantId);
+  if (!id.success) return { succes: false, message: 'Compte introuvable.' };
+
+  const lien = await creerLienActivation(id.data);
+  revalidatePath('/admin/comptes');
+  return { succes: true, message: 'Lien valable 7 jours, à usage unique :', lien };
 }

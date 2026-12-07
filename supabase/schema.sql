@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS enseignants (
   nom_ics       TEXT UNIQUE,
   role          TEXT NOT NULL DEFAULT 'enseignant'
                 CHECK (role IN ('enseignant', 'admin')),
+  -- Lien d'activation à usage unique : empreinte SHA-256 du jeton (jamais le jeton en clair).
+  invitation_hash   TEXT UNIQUE,
+  invitation_expire TIMESTAMPTZ,
   cree_le       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -41,6 +44,8 @@ CREATE TABLE IF NOT EXISTS etudiants (
 
 -- Mises à jour si la table existait déjà avant ces colonnes / contraintes
 ALTER TABLE enseignants ALTER COLUMN mot_de_passe DROP NOT NULL;
+ALTER TABLE enseignants ADD COLUMN IF NOT EXISTS invitation_hash   TEXT UNIQUE;
+ALTER TABLE enseignants ADD COLUMN IF NOT EXISTS invitation_expire TIMESTAMPTZ;
 ALTER TABLE etudiants ADD COLUMN IF NOT EXISTS alternant BOOLEAN NOT NULL DEFAULT false;
 DO $$ BEGIN
   ALTER TABLE etudiants ADD CONSTRAINT etudiants_nom_prenom_annee_key UNIQUE (nom, prenom, annee);
@@ -87,6 +92,23 @@ CREATE INDEX IF NOT EXISTS presences_etudiant_idx ON presences (etudiant_id);
 
 
 -- -------------------------------------------------------------
+--  Passkeys : 1 ligne par appareil avec lequel un enseignant se connecte
+--  sans mot de passe (Face ID, empreinte, code du téléphone…).
+--  On ne stocke que la clé PUBLIQUE : la clé privée reste sur l'appareil.
+-- -------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS passkeys (
+  id             TEXT PRIMARY KEY,               -- identifiant de la passkey (base64url)
+  enseignant_id  UUID NOT NULL REFERENCES enseignants (id) ON DELETE CASCADE,
+  cle_publique   BYTEA NOT NULL,
+  compteur       BIGINT NOT NULL DEFAULT 0,      -- anti-clonage
+  transports     TEXT[] NOT NULL DEFAULT '{}',   -- 'internal', 'hybrid', 'usb'…
+  cree_le        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  utilise_le     TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS passkeys_enseignant_idx ON passkeys (enseignant_id);
+
+
+-- -------------------------------------------------------------
 --  Sécurité : on bloque l'API publique de Supabase sur ces tables.
 --  RLS activé SANS aucune policy = personne n'y accède via l'API REST
 --  (clé anon). L'app Next.js se connecte en Postgres direct et n'est
@@ -96,3 +118,4 @@ ALTER TABLE enseignants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE etudiants   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE appels      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE presences   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE passkeys    ENABLE ROW LEVEL SECURITY;

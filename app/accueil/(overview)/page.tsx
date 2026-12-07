@@ -4,6 +4,8 @@ import { CalendarX2, UserX, Users } from "lucide-react";
 import { getCoursAvecEleves } from "@/app/lib/appel";
 import { lireDateParis } from "@/app/lib/calendar";
 import { getCompteConnecte, getEnseignantAffiche, peutTester } from "@/app/lib/enseignants";
+import { compterPasskeys } from "@/app/lib/passkeys";
+import { ProposerPasskey } from "@/components/auth/ProposerPasskey";
 import { PanneauTest } from "@/components/dev/PanneauTest";
 import { EtatVide } from "@/components/EtatVide";
 import { Entete } from "@/components/navigation/Entete";
@@ -45,12 +47,21 @@ export default async function Page({ searchParams }: PageProps) {
     );
   }
 
-  const coursActuel = await getCoursAvecEleves(enseignant.nomIcs, maintenant);
+  const [coursActuel, nbPasskeys] = await Promise.all([
+    getCoursAvecEleves(enseignant.nomIcs, maintenant),
+    compterPasskeys(compte.id),
+  ]);
 
   return (
     <main className="mx-auto min-h-dvh max-w-2xl space-y-6 p-4 pb-0">
       {modeTest && <PanneauTest prof={enseignant.nomIcs} maintenant={maintenant} />}
-      <Entete prenom={enseignant.prenom} nom={enseignant.nom} date={maintenant} />
+      <Entete
+        prenom={enseignant.prenom}
+        nom={enseignant.nom}
+        date={maintenant}
+        admin={compte.role === "admin"}
+      />
+      {nbPasskeys === 0 && <ProposerPasskey />}
 
       {coursActuel ? (
         <>
