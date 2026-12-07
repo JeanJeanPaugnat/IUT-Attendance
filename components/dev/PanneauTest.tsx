@@ -12,7 +12,7 @@ interface PanneauTestProps {
 }
 
 /**
- * DÉVELOPPEMENT UNIQUEMENT : choisir l'enseignant et le moment simulés
+ * DÉVELOPPEMENT UNIQUEMENT, pour les admins : choisir l'enseignant et le moment simulés
  * (remplit ?prof= et ?quand= dans l'URL). N'est jamais affiché en production.
  */
 export async function PanneauTest({ prof, maintenant }: PanneauTestProps) {

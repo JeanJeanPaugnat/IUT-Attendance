@@ -1,44 +1,41 @@
 import NextAuth from 'next-auth';
-import { authConfig } from './auth.config';
 import Credentials from 'next-auth/providers/credentials';
-import { z } from 'zod';
 import bcrypt from 'bcrypt';
+import { z } from 'zod';
+import { authConfig } from './auth.config';
 import { sql } from '@/app/lib/db';
 
-// À revoir à l'étape 3 (connexion) : méthode d'authentification à choisir.
 type CompteEnseignant = { id: string; email: string; name: string; password: string | null };
 
-async function getUser(email: string): Promise<CompteEnseignant | undefined> {
-  try {
-    const user = await sql<CompteEnseignant[]>`
-      SELECT id, email, prenom || ' ' || nom AS name, mot_de_passe AS password
-      FROM enseignants WHERE email = ${email}`;
-    return user[0];
-  } catch (error) {
-    console.error('Failed to fetch user:', error);
-    throw new Error('Failed to fetch user.');
-  }
+const IdentifiantsSchema = z.object({
+  email: z.string().trim().toLowerCase().email(),
+  password: z.string().min(6),
+});
+
+async function getCompte(email: string): Promise<CompteEnseignant | undefined> {
+  const [compte] = await sql<CompteEnseignant[]>`
+    SELECT id, email, prenom || ' ' || nom AS name, mot_de_passe AS password
+    FROM enseignants
+    WHERE lower(email) = ${email}`;
+  return compte;
 }
- 
-export const { auth, signIn, signOut } = NextAuth({
+
+export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
   providers: [
     Credentials({
-        async authorize(credentials) {
-            const parsedCredentials = z
-            .object({ email: z.string().email(), password: z.string().min(6) })
-            .safeParse(credentials);
- 
-        if (parsedCredentials.success) {
-          const { email, password } = parsedCredentials.data;
-          const user = await getUser(email);
-          if (!user?.password) return null;
-          const passwordsMatch  = await bcrypt.compare(password, user.password);
-          if (passwordsMatch) return { id: user.id, email: user.email, name: user.name };
-        }
-        console.log('Invalid credentials');
-        return null;
-    },
-    })
-],
+      async authorize(credentials) {
+        const identifiants = IdentifiantsSchema.safeParse(credentials);
+        if (!identifiants.success) return null;
+
+        const { email, password } = identifiants.data;
+        const compte = await getCompte(email);
+        // Pas de mot de passe en base = compte pas encore activé.
+        if (!compte?.password) return null;
+        if (!(await bcrypt.compare(password, compte.password))) return null;
+
+        return { id: compte.id, email: compte.email, name: compte.name };
+      },
+    }),
+  ],
 });

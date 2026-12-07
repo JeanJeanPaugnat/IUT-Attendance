@@ -44,6 +44,8 @@ export type Etudiant = {
 
 };
 
+export type RoleEnseignant = 'enseignant' | 'admin';
+
 export type Enseignant = {
 
   id: string;
@@ -51,6 +53,8 @@ export type Enseignant = {
   prenom: string;
   email: string;
   nomIcs: string;
+  /** « admin » : accès au panneau de test et peut faire l'appel de n'importe quel cours. */
+  role: RoleEnseignant;
 
 };
 

@@ -3,12 +3,12 @@
 import { revalidatePath } from 'next/cache';
 import { AuthError } from 'next-auth';
 import { z } from 'zod';
-import { signIn } from '@/auth';
+import { signIn, signOut } from '@/auth';
 import { getElevesDuCours } from './appel';
 import { estAppelable, getCoursParUid } from './calendar';
 import { sql } from './db';
 import { STATUTS_PRESENCE, type StatutPresence } from './definitions';
-import { getEnseignantParNomIcs } from './enseignants';
+import { getCompteConnecte } from './enseignants';
 
 // ------------------------------------------------------------------
 // Appel
@@ -29,13 +29,18 @@ export async function enregistrerAppel(
   _etatPrecedent: EtatAppel,
   formData: FormData,
 ): Promise<EtatAppel> {
+  const compte = await getCompteConnecte();
+  if (!compte) return { succes: false, message: 'Session expirée : reconnectez-vous.' };
+
   const cours = await getCoursParUid(coursUid);
   if (!cours || !estAppelable(cours) || !cours.enseignant) {
     return { succes: false, message: 'Ce cours est introuvable ou ne permet pas d’appel.' };
   }
 
-  // TODO étape 3 (connexion) : vérifier que l'enseignant connecté est bien cours.enseignant.
-  const enseignant = await getEnseignantParNomIcs(cours.enseignant);
+  // Seul l'enseignant du cours (ou un admin) peut faire l'appel.
+  if (compte.role !== 'admin' && compte.nomIcs !== cours.enseignant) {
+    return { succes: false, message: 'Ce cours n’est pas le vôtre.' };
+  }
 
   // On n'accepte que les élèves inscrits à ce cours, avec un statut valide.
   const eleves = await getElevesDuCours(cours);
@@ -57,7 +62,7 @@ export async function enregistrerAppel(
     cours_code: cours.code,
     cours_type: cours.type,
     cours_debut: cours.debut,
-    saisi_par: enseignant?.id ?? null,
+    saisi_par: compte.id,
   };
 
   try {
@@ -81,21 +86,26 @@ export async function enregistrerAppel(
 }
 
 // ------------------------------------------------------------------
-// Connexion (sera revue à l'étape 3)
+// Connexion / déconnexion
 // ------------------------------------------------------------------
 
-export async function authenticate(
-  prevState: string | undefined,
+export async function seConnecter(
+  _etatPrecedent: string | undefined,
   formData: FormData,
 ): Promise<string | undefined> {
   try {
     await signIn('credentials', formData);
-  } catch (error) {
-    if (error instanceof AuthError) {
-      return error.type === 'CredentialsSignin'
-        ? 'Identifiants invalides.'
-        : 'Une erreur est survenue.';
+  } catch (erreur) {
+    // En cas de succès, signIn lève une redirection : elle doit remonter.
+    if (erreur instanceof AuthError) {
+      return erreur.type === 'CredentialsSignin'
+        ? 'Email ou mot de passe incorrect.'
+        : 'Une erreur est survenue, réessayez.';
     }
-    throw error;
+    throw erreur;
   }
+}
+
+export async function seDeconnecter() {
+  await signOut({ redirectTo: '/login' });
 }

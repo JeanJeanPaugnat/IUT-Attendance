@@ -11,6 +11,16 @@
 - Compteurs en direct et bouton « Valider l'appel » collé en bas de l'écran.
 - L'appel peut être rouvert et modifié (« Mettre à jour l'appel »).
 
+## Étape 3 — Connexion ✅
+- Page `/login` : email + mot de passe, un seul écran, compatible gestionnaire de mots de passe.
+- On reste connecté **30 jours** : l'enseignant ne se reconnecte pas à chaque cours.
+- Toute l'app est réservée aux comptes connectés (`middleware.ts`), photos comprises.
+- Bouton de déconnexion dans l'en-tête.
+- Un enseignant ne peut faire l'appel que de **ses** cours ; un admin peut faire tous les cours.
+- `appels.saisi_par` = le compte qui a réellement saisi l'appel.
+- Activer un compte : `node --env-file=.env scripts/definir-mot-de-passe.mjs <email> <mot de passe> [--admin]`.
+- Pistes pour aller plus vite ensuite : Passkeys (Face ID / empreinte), ou Magic Link (nécessite un service d'envoi d'emails).
+
 ## Base de données
 - On ne stocke que les retards et les absences (moins de lignes en base).
 - Table `appels` : 1 ligne par cours où l'appel a été fait.
@@ -23,14 +33,11 @@
 - Pas de photo = initiales à la place.
 - Nécessite `SUPABASE_URL` et `SUPABASE_SECRET_KEY` dans le `.env` (clé secrète : serveur uniquement).
 
-## Pour tester (dev uniquement)
+## Pour tester (dev uniquement, compte admin)
+- Compte de test : MORA Frédéric (admin).
 - Panneau « Mode test » en haut de `/accueil` : choisir le prof, la date et l'heure.
 - Ou directement dans l'URL : `/accueil?prof=MORA Frédéric&quand=2026-12-03T10:05`.
-
-## Provisoire
-- Pas encore de connexion : le prof affiché vient de `ENSEIGNANT_DEMO` dans le `.env`.
-- N'importe qui peut donc enregistrer un appel ou voir les photos pour l'instant (à corriger à l'étape 3).
+- Le panneau n'apparaît que pour un admin, et jamais en production.
 
 ## À venir
-- Étape 3 : connexion simple et rapide (proposition : Magic Link, puis Passkeys).
 - Étape 4 : refonte UI à partir des maquettes Figma.

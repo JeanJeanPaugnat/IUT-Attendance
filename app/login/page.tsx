@@ -1,17 +1,27 @@
-import LoginForm from '@/app/ui/login-form';
-import { Suspense } from 'react';
- 
-export default function LoginPage() {
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { ClipboardCheck } from "lucide-react";
+import { FormulaireConnexion } from "@/components/auth/FormulaireConnexion";
+
+export const metadata: Metadata = { title: "Connexion" };
+
+export default function Page() {
   return (
-    <main className="flex items-center justify-center md:h-screen">
-      <div className="relative mx-auto flex w-full max-w-[400px] flex-col space-y-2.5 p-4 md:-mt-32">
-        <div className="flex h-20 w-full items-end rounded-lg bg-blue-500 p-3 md:h-36">
-          <p className="text-xl font-semibold text-white">IUT Attendance</p>
+    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-8 p-6">
+      <div className="space-y-3">
+        <div className="grid size-12 place-items-center rounded-2xl bg-primary text-primary-foreground">
+          <ClipboardCheck className="size-6" aria-hidden="true" />
         </div>
-        <Suspense>
-          <LoginForm />
-        </Suspense>
+        <h1 className="text-2xl font-semibold">Faire l&apos;appel</h1>
+        <p className="text-sm text-muted-foreground">
+          Connectez-vous avec votre compte enseignant. Vous resterez connecté 30 jours.
+        </p>
       </div>
+
+      {/* useSearchParams (callbackUrl) doit être dans un Suspense. */}
+      <Suspense>
+        <FormulaireConnexion />
+      </Suspense>
     </main>
   );
 }
