@@ -2,7 +2,7 @@
 // Le navigateur ne voit jamais l'adresse Supabase ni la clé secrète.
 
 import { z } from 'zod';
-import { getEnseignantConnecte } from '@/app/lib/enseignants';
+import { getCompteConnecte } from '@/app/lib/enseignants';
 import { getPhotoEtudiant } from '@/app/lib/photos';
 
 const IdSchema = z.string().uuid();
@@ -11,9 +11,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const id = IdSchema.safeParse((await params).id);
   if (!id.success) return new Response('Not found', { status: 404 });
 
-  // TODO étape 3 (connexion) : exiger une session ET que l'étudiant soit dans un cours
-  // de l'enseignant connecté. Pour l'instant, l'enseignant vient de ENSEIGNANT_DEMO.
-  if (!(await getEnseignantConnecte())) return new Response('Unauthorized', { status: 401 });
+  // Réservé aux enseignants connectés (le proxy redirige déjà les autres vers /login).
+  if (!(await getCompteConnecte())) return new Response('Unauthorized', { status: 401 });
 
   try {
     const photo = await getPhotoEtudiant(id.data);

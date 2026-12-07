@@ -1,4 +1,6 @@
+import { LogOut } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { seDeconnecter } from "@/app/lib/actions";
 import { formaterDate, initiales } from "@/app/lib/format";
 
 interface EnteteProps {
@@ -19,9 +21,21 @@ export function Entete({ prenom, nom, date }: EnteteProps) {
         </h1>
       </div>
 
-      <Avatar className="size-11">
-        <AvatarFallback>{initiales(prenom, nom)}</AvatarFallback>
-      </Avatar>
+      <div className="flex items-center gap-1">
+        <Avatar className="size-11">
+          <AvatarFallback>{initiales(prenom, nom)}</AvatarFallback>
+        </Avatar>
+        <form action={seDeconnecter}>
+          <button
+            type="submit"
+            aria-label="Se déconnecter"
+            title="Se déconnecter"
+            className="grid size-11 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <LogOut className="size-5" aria-hidden="true" />
+          </button>
+        </form>
+      </div>
     </header>
   );
 }
