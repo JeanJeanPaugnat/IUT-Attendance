@@ -19,7 +19,19 @@
 - Un enseignant ne peut faire l'appel que de **ses** cours ; un admin peut faire tous les cours.
 - `appels.saisi_par` = le compte qui a réellement saisi l'appel.
 - Activer un compte : `node --env-file=.env scripts/definir-mot-de-passe.mjs <email> <mot de passe> [--admin]`.
-- Pistes pour aller plus vite ensuite : Passkeys (Face ID / empreinte), ou Magic Link (nécessite un service d'envoi d'emails).
+
+## Comptes et passkeys ✅
+- **Créer un compte** : un admin va sur `/admin/comptes` (icône en haut de l'accueil), crée le compte
+  ou clique « Lien d'activation » sur un enseignant existant, puis transmet le lien (Teams, email…).
+- Le lien est **à usage unique, valable 7 jours** ; en base on ne garde que son empreinte SHA-256.
+- Sur `/activer/<jeton>`, l'enseignant choisit : **passkey** (recommandé) ou mot de passe.
+- **Passkey** = connexion avec Face ID / empreinte / code du téléphone, sans rien taper.
+  Bouton « Se connecter avec une passkey » sur `/login`, et carte « Connexion express » sur l'accueil
+  pour en ajouter une quand on est connecté par mot de passe.
+- Appareil perdu ou mot de passe oublié : l'admin génère un « Nouveau lien ».
+- Table `passkeys` (clé publique uniquement) : migration `supabase/migrations/2026-12-07_passkeys_invitations.sql`.
+- Les passkeys sont liées au domaine de `AUTH_URL` : celles créées sur localhost ne marchent pas en ligne.
+  En production, mettre `AUTH_URL=https://<domaine>` (HTTPS obligatoire, sauf localhost).
 
 ## Base de données
 - On ne stocke que les retards et les absences (moins de lignes en base).
