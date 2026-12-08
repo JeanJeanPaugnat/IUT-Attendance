@@ -1,6 +1,5 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
 import { AuthError } from 'next-auth';
 import { signIn, signOut } from '@/auth';
 import {
@@ -13,11 +12,11 @@ import {
   getStatut,
   lireJeton,
   pointer,
-  VALIDITE_CONFIRMATION_MS,
+  VALIDITE_QR_MS,
 } from './autonomie';
 import { getCoursParUid } from './calendar';
 import type { Cours, Etudiant, StatutPresence } from './definitions';
-import { getEtudiantConnecte } from './etudiants';
+import { getEtudiantConnecte, getEtudiantParId } from './etudiants';
 
 // ------------------------------------------------------------------
 // Connexion / déconnexion
@@ -72,44 +71,68 @@ async function getSeance(
   return { cours };
 }
 
-export type QrSeance = { jeton: string; presents: number; total: number } | { erreur: string };
+export type MonQr = { jeton: string; statut: StatutPresence | null } | { erreur: string };
 
-/** Un nouveau jeton pour le QR affiché (appelé toutes les 10 s) et le nombre de présents. */
-export async function genererQr(coursUid: string): Promise<QrSeance> {
+/**
+ * Le QR de l'élève connecté (appelé toutes les 10 s) et son statut, pour afficher
+ * « Présence enregistrée » dès qu'il a été scanné.
+ */
+export async function genererMonQr(coursUid: string): Promise<MonQr> {
   const etudiant = await getEtudiantConnecte();
   if (!etudiant) return { erreur: 'Session expirée : reconnecte-toi.' };
 
+  // Même contrôle que le scanner (dont le Wi-Fi de l'IUT) : on ne génère pas de QR depuis chez soi.
   const seance = await getSeance(coursUid, etudiant);
   if ('erreur' in seance) return seance;
 
-  return { jeton: creerJeton(coursUid), ...(await compterPresents(seance.cours)) };
+  return { jeton: creerJeton(coursUid, etudiant.id), statut: await getStatut(coursUid, etudiant.id) };
 }
 
-export type EtatPointage = { succes: true; statut: StatutPresence } | { succes: false; message: string } | null;
+export type ResultatScan =
+  | {
+      succes: true;
+      eleve: Pick<Etudiant, 'id' | 'prenom' | 'nom'>;
+      statut: StatutPresence;
+      /** L'élève avait déjà été scanné : rien n'a changé. */
+      dejaScanne: boolean;
+      presents: number;
+      total: number;
+    }
+  | { succes: false; message: string };
 
-/** L'élève qui a scanné le QR confirme sa présence. */
-export async function confirmerPresence(jeton: string, _etatPrecedent: EtatPointage): Promise<EtatPointage> {
-  const etudiant = await getEtudiantConnecte();
-  if (!etudiant) return { succes: false, message: 'Session expirée : reconnecte-toi puis rescanne le QR.' };
+/** L'élève qui scanne vient de lire le QR d'un camarade. */
+export async function scannerQr(coursUid: string, jeton: string): Promise<ResultatScan> {
+  const scanneur = await getEtudiantConnecte();
+  if (!scanneur) return { succes: false, message: 'Session expirée : reconnecte-toi.' };
 
-  const lu = lireJeton(jeton);
-  if (!lu) return { succes: false, message: 'QR code invalide.' };
-  if (lu.age > VALIDITE_CONFIRMATION_MS) {
-    return { succes: false, message: 'Trop tard : rescanne le QR affiché dans la salle.' };
-  }
-
-  const seance = await getSeance(lu.coursUid, etudiant);
+  const seance = await getSeance(coursUid, scanneur);
   if ('erreur' in seance) return { succes: false, message: seance.erreur };
 
-  try {
-    await pointer(seance.cours, etudiant.id);
-  } catch (erreur) {
-    console.error('Pointage impossible :', erreur);
-    return { succes: false, message: 'Erreur de base de données : réessaie.' };
+  const lu = lireJeton(jeton);
+  if (!lu || lu.coursUid !== coursUid) return { succes: false, message: 'Ce QR n’est pas celui de cette heure d’autonomie.' };
+  if (lu.age > VALIDITE_QR_MS) return { succes: false, message: 'QR trop ancien : capture d’écran ?' };
+
+  const eleve = await getEtudiantParId(lu.etudiantId);
+  if (!eleve || !concerne(seance.cours, eleve)) {
+    return { succes: false, message: 'Cet élève n’est pas dans ce groupe.' };
   }
 
-  // La séance est forcément ouverte : le QR n'existe qu'après son ouverture.
-  const statut = (await getStatut(seance.cours.uid, etudiant.id)) ?? 'present';
-  revalidatePath('/etudiant');
-  return { succes: true, statut };
+  try {
+    const avant = await getStatut(coursUid, eleve.id);
+    await pointer(seance.cours, eleve.id);
+    const [statut, compte] = await Promise.all([
+      getStatut(coursUid, eleve.id),
+      compterPresents(seance.cours),
+    ]);
+    return {
+      succes: true,
+      eleve: { id: eleve.id, prenom: eleve.prenom, nom: eleve.nom },
+      statut: statut ?? 'present',
+      dejaScanne: avant !== 'absent',
+      ...compte,
+    };
+  } catch (erreur) {
+    console.error('Scan impossible :', erreur);
+    return { succes: false, message: 'Erreur de base de données : rescanne.' };
+  }
 }

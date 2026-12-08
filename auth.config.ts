@@ -28,11 +28,14 @@ export const authConfig = {
       const espaceEtudiant = chemin.startsWith('/etudiant');
       if (!profil) {
         if (!espaceEtudiant) return false; // false = redirection vers /login
-        // Ex. un QR scanné avant de s'être connecté : on y revient après la connexion.
+        // On revient sur la page demandée après la connexion.
         const connexion = new URL('/etudiant/connexion', nextUrl);
         connexion.searchParams.set('callbackUrl', chemin + nextUrl.search);
         return Response.redirect(connexion);
       }
+
+      // Photos : partagées, la route vérifie elle-même qui peut voir quoi.
+      if (chemin.startsWith('/photos/')) return true;
 
       if (espaceEtudiant !== (profil === 'etudiant')) {
         return Response.redirect(new URL(accueil, nextUrl));

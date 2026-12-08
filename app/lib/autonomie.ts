@@ -2,12 +2,13 @@
 // À n'utiliser que côté serveur (Server Components, Server Actions, routes).
 //
 // Déroulé :
-//  1. Un élève du groupe affiche le QR (/etudiant/qr/<uid>) : la séance s'ouvre,
+//  1. Chaque élève affiche SON QR sur l'accueil (/etudiant). Il contient son identité,
+//     signée et datée, et change toutes les 10 s : une capture d'écran envoyée à un
+//     camarade ne sert plus à rien quelques secondes plus tard.
+//  2. Un élève du groupe ouvre le scanner (/etudiant/scanner/<uid>) : la séance s'ouvre,
 //     tout le groupe est noté absent, sauf lui.
-//  2. Le QR change toutes les 10 s (jeton signé et daté) : une photo envoyée
-//     à un absent ne sert plus à rien quelques secondes plus tard.
-//  3. Les autres le scannent avec l'appareil photo et confirment : l'absence est
-//     retirée (ou devient un retard après 15 min).
+//  3. Il scanne les téléphones un par un et voit le nom et la photo de chacun :
+//     l'absence est retirée (ou devient un retard après 15 min).
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { headers } from 'next/headers';
@@ -15,12 +16,10 @@ import { getCoursDuJour, OUVERTURE_AVANT_MS, type CoursActuel } from './calendar
 import { sql } from './db';
 import type { Cours, Etudiant, StatutPresence } from './definitions';
 
-/** Le QR affiché change à ce rythme. */
+/** Le QR d'un élève change à ce rythme. */
 export const ROTATION_QR_MS = 10 * 1000;
-/** Délai entre l'affichage du QR et l'ouverture de la page de scan. */
-export const VALIDITE_SCAN_MS = 30 * 1000;
-/** Délai entre l'affichage du QR et l'appui sur « Je suis présent ». */
-export const VALIDITE_CONFIRMATION_MS = 2 * 60 * 1000;
+/** Un QR scanné plus vieux que ça est refusé (rotation + marge réseau). */
+export const VALIDITE_QR_MS = 20 * 1000;
 /** Au-delà, un scan compte comme un retard. */
 const RETARD_APRES_MS = 15 * 60 * 1000;
 
@@ -68,20 +67,22 @@ export async function getAutonomieActuelle(
 }
 
 // ------------------------------------------------------------------
-// Jeton du QR : « <uid + date d'émission en base64url>.<signature HMAC> »
+// Jeton du QR : « <cours + élève + date d'émission en base64url>.<signature HMAC> »
 // ------------------------------------------------------------------
 
 function signer(contenu: string): string {
   return createHmac('sha256', process.env.AUTH_SECRET!).update(`autonomie:${contenu}`).digest('base64url');
 }
 
-export function creerJeton(coursUid: string): string {
-  const contenu = Buffer.from(JSON.stringify([coursUid, Date.now()])).toString('base64url');
+export function creerJeton(coursUid: string, etudiantId: string): string {
+  const contenu = Buffer.from(JSON.stringify([coursUid, etudiantId, Date.now()])).toString('base64url');
   return `${contenu}.${signer(contenu)}`;
 }
 
-/** Le cours du jeton et son âge en ms, ou null si le jeton est faux ou modifié. */
-export function lireJeton(jeton: string): { coursUid: string; age: number } | null {
+export type JetonLu = { coursUid: string; etudiantId: string; age: number };
+
+/** Le cours et l'élève du jeton, et son âge en ms, ou null si le jeton est faux ou modifié. */
+export function lireJeton(jeton: string): JetonLu | null {
   const [contenu, signature] = jeton.split('.');
   if (!contenu || !signature) return null;
 
@@ -89,9 +90,9 @@ export function lireJeton(jeton: string): { coursUid: string; age: number } | nu
   const recue = Buffer.from(signature);
   if (attendue.length !== recue.length || !timingSafeEqual(attendue, recue)) return null;
 
-  const [coursUid, emisLe]: unknown[] = JSON.parse(Buffer.from(contenu, 'base64url').toString());
-  if (typeof coursUid !== 'string' || typeof emisLe !== 'number') return null;
-  return { coursUid, age: Date.now() - emisLe };
+  const [coursUid, etudiantId, emisLe]: unknown[] = JSON.parse(Buffer.from(contenu, 'base64url').toString());
+  if (typeof coursUid !== 'string' || typeof etudiantId !== 'string' || typeof emisLe !== 'number') return null;
+  return { coursUid, etudiantId, age: Date.now() - emisLe };
 }
 
 // ------------------------------------------------------------------
@@ -125,7 +126,7 @@ function filtreGroupes(cours: Pick<Cours, 'groupes'>) {
 
 /**
  * Ouvre la séance si ce n'est pas déjà fait : 1 ligne dans `appels` et tout le groupe absent
- * (une seule requête, donc tout ou rien). Puis pointe l'élève qui affiche le QR.
+ * (une seule requête, donc tout ou rien). Puis pointe l'élève qui scanne.
  */
 export async function ouvrirSeance(cours: CoursSeance, etudiantId: string): Promise<void> {
   const appel = {
@@ -173,7 +174,7 @@ export async function getStatut(coursUid: string, etudiantId: string): Promise<S
   return ligne.statut ?? 'present';
 }
 
-/** Combien d'élèves du groupe ont déjà pointé (affiché sous le QR). */
+/** Combien d'élèves du groupe ont déjà pointé (affiché sur le scanner). */
 export async function compterPresents(cours: CoursSeance): Promise<{ presents: number; total: number }> {
   const [compte] = await sql<{ presents: number; total: number }[]>`
     SELECT count(*)::int AS total,

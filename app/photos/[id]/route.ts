@@ -3,16 +3,27 @@
 
 import { z } from 'zod';
 import { getCompteConnecte } from '@/app/lib/enseignants';
+import { getEtudiantConnecte, getEtudiantParId } from '@/app/lib/etudiants';
 import { getPhotoEtudiant } from '@/app/lib/photos';
 
 const IdSchema = z.string().uuid();
+
+/**
+ * Enseignants : toutes les photos. Étudiants : celles de leur promo seulement
+ * (l'élève qui scanne en heure d'autonomie vérifie que le visage correspond).
+ */
+async function peutVoir(etudiantId: string): Promise<boolean> {
+  if (await getCompteConnecte()) return true;
+  const lecteur = await getEtudiantConnecte();
+  if (!lecteur) return false;
+  return (await getEtudiantParId(etudiantId))?.annee === lecteur.annee;
+}
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const id = IdSchema.safeParse((await params).id);
   if (!id.success) return new Response('Not found', { status: 404 });
 
-  // Réservé aux enseignants connectés (le proxy redirige déjà les autres vers /login).
-  if (!(await getCompteConnecte())) return new Response('Unauthorized', { status: 401 });
+  if (!(await peutVoir(id.data))) return new Response('Unauthorized', { status: 401 });
 
   try {
     const photo = await getPhotoEtudiant(id.data);

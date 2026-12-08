@@ -20,11 +20,14 @@ export async function trouverEtudiant(nom: string, prenom: string): Promise<Etud
   return etudiants.length === 1 ? etudiants[0] : null;
 }
 
+export async function getEtudiantParId(id: string): Promise<Etudiant | null> {
+  const [etudiant] = await sql<Etudiant[]>`SELECT ${COLONNES} FROM etudiants WHERE id = ${id}`;
+  return etudiant ?? null;
+}
+
 /** L'étudiant connecté (session NextAuth au profil « etudiant »), ou null. */
 export const getEtudiantConnecte = cache(async function getEtudiantConnecte(): Promise<Etudiant | null> {
   const utilisateur = (await auth())?.user;
   if (utilisateur?.profil !== 'etudiant' || !utilisateur.id) return null;
-  const [etudiant] = await sql<Etudiant[]>`
-    SELECT ${COLONNES} FROM etudiants WHERE id = ${utilisateur.id}`;
-  return etudiant ?? null;
+  return getEtudiantParId(utilisateur.id);
 });
