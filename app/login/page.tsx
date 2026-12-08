@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import Link from "next/link";
 import { ClipboardCheck } from "lucide-react";
 import { FormulaireConnexion } from "@/components/auth/FormulaireConnexion";
 
@@ -22,6 +23,10 @@ export default function Page() {
       <Suspense>
         <FormulaireConnexion />
       </Suspense>
+
+      <Link href="/etudiant/connexion" className="text-center text-sm text-muted-foreground underline underline-offset-4">
+        Vous êtes étudiant ?
+      </Link>
     </main>
   );
 }

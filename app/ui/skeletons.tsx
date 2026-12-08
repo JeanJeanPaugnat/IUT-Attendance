@@ -63,3 +63,18 @@ export function AccueilSkeleton() {
     </main>
   );
 }
+
+export function AccueilEtudiantSkeleton() {
+  return (
+    <main
+      className={`${shimmer} relative mx-auto min-h-dvh max-w-md space-y-6 overflow-hidden p-4`}
+      aria-busy="true"
+      aria-label="Chargement"
+    >
+      <EnteteSkeleton />
+      <CarteCoursSkeleton />
+      <div className="h-20 rounded-2xl bg-muted" />
+      <div className="h-12 rounded-lg bg-muted" />
+    </main>
+  );
+}

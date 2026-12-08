@@ -33,6 +33,25 @@
 - Les passkeys sont liées au domaine de `AUTH_URL` : celles créées sur localhost ne marchent pas en ligne.
   En production, mettre `AUTH_URL=https://<domaine>` (HTTPS obligatoire, sauf localhost).
 
+## Étape 4 — Heures d'autonomie (version de test) ✅
+- Pas d'enseignant : l'appel se fait par **QR code**, entre élèves.
+- **Connexion étudiant** sur `/etudiant/connexion` : prénom + nom, sans mot de passe
+  (⚠️ version de test : n'importe qui peut se connecter au nom d'un autre).
+- `/etudiant` : l'heure d'autonomie en cours (ou la prochaine du jour) et le statut de l'élève.
+- **N'importe quel élève du groupe** clique « Afficher le QR » (`/etudiant/qr/<uid>`) :
+  la séance s'ouvre, **tout le groupe est noté absent**, sauf lui.
+- Le QR **change toutes les 10 s** (jeton signé avec `AUTH_SECRET` et daté) : une photo envoyée à un absent
+  ne marche plus. Sous le QR : « 12 / 24 présents ».
+- Les autres le scannent avec l'**appareil photo** → `/etudiant/scan` → bouton « Je suis présent·e »
+  (30 s pour ouvrir la page, 2 min pour appuyer). L'absence est retirée, ou devient un **retard** après 15 min.
+- Pas de validation par un enseignant : le scan fait foi.
+- **Wi-Fi de l'IUT (eduroam)** : mettre `AUTONOMIE_RESEAUX=164.81.,…` (débuts d'IP autorisés) dans le `.env`
+  pour refuser les scans hors IUT. Vide = pas de contrôle.
+- Chacun son espace : un étudiant connecté ne peut pas aller sur les pages enseignant, et inversement.
+- En base : `appels.ouvert_par` = l'élève qui a ouvert la séance (`saisi_par` reste vide) —
+  migration `supabase/migrations/2026-12-08_autonomie.sql`.
+- En développement : le créneau n'est pas vérifié (on peut tester à toute heure), `/etudiant?quand=2026-12-08T10:05`.
+
 ## Base de données
 - On ne stocke que les retards et les absences (moins de lignes en base).
 - Table `appels` : 1 ligne par cours où l'appel a été fait.
@@ -52,4 +71,5 @@
 - Le panneau n'apparaît que pour un admin, et jamais en production.
 
 ## À venir
-- Étape 4 : refonte UI à partir des maquettes Figma.
+- Étape 4 (suite) : vraie connexion étudiant (passkey liée au téléphone), récap des heures d'autonomie pour les enseignants.
+- Étape 5 : refonte UI à partir des maquettes Figma.

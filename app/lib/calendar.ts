@@ -21,7 +21,7 @@ export const FUSEAU = 'Europe/Paris';
 const DUREE_CACHE_MS = 60 * 60 * 1000;
 
 /** On peut ouvrir l'appel un peu avant le début du cours. */
-const OUVERTURE_AVANT_MS = 15 * 60 * 1000;
+export const OUVERTURE_AVANT_MS = 15 * 60 * 1000;
 
 // Un seul formateur réutilisé : en créer un par appel (toLocaleDateString)
 // coûtait ~130 ms pour parcourir les 2800 cours.

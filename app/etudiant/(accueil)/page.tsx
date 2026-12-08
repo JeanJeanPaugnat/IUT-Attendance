@@ -1,0 +1,77 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { CalendarX2, QrCode } from "lucide-react";
+import { deconnecterEtudiant } from "@/app/lib/actions-etudiant";
+import { compterPresents, estOuvert, getAutonomieActuelle, getStatut } from "@/app/lib/autonomie";
+import { lireDateParis } from "@/app/lib/calendar";
+import { getEtudiantConnecte } from "@/app/lib/etudiants";
+import { EtatVide } from "@/components/EtatVide";
+import { StatutPointage } from "@/components/etudiant/StatutPointage";
+import { Entete } from "@/components/navigation/Entete";
+import { CarteCours } from "@/components/planning/CarteCours";
+import { buttonVariants } from "@/components/ui/button";
+
+export const metadata: Metadata = { title: "Heure d'autonomie" };
+
+type PageProps = {
+  // Développement uniquement : ?quand=2026-12-03T10:00 pour simuler un autre moment.
+  searchParams: Promise<{ quand?: string }>;
+};
+
+function lireMaintenant(quand: string | undefined): Date {
+  if (process.env.NODE_ENV === "production" || !quand) return new Date();
+  const date = lireDateParis(quand);
+  return Number.isNaN(date.getTime()) ? new Date() : date;
+}
+
+export default async function Page({ searchParams }: PageProps) {
+  const etudiant = await getEtudiantConnecte();
+  if (!etudiant) redirect("/etudiant/connexion");
+
+  const maintenant = lireMaintenant((await searchParams).quand);
+  const autonomie = await getAutonomieActuelle(etudiant, maintenant);
+  const [statut, compte] = autonomie
+    ? await Promise.all([getStatut(autonomie.cours.uid, etudiant.id), compterPresents(autonomie.cours)])
+    : [null, null];
+
+  return (
+    <main className="mx-auto min-h-dvh max-w-md space-y-6 p-4">
+      <Entete
+        prenom={etudiant.prenom}
+        nom={etudiant.nom}
+        date={maintenant}
+        deconnexion={deconnecterEtudiant}
+      />
+
+      {autonomie && compte ? (
+        <>
+          <CarteCours cours={autonomie.cours} statut={autonomie.statut} nombreEleves={compte.total} />
+          <StatutPointage statut={statut} />
+          {estOuvert(autonomie.cours, maintenant) && (
+            <div className="space-y-2">
+              <Link
+                // Pas de préchargement : ouvrir cette page ouvre la séance.
+                prefetch={false}
+                href={`/etudiant/qr/${encodeURIComponent(autonomie.cours.uid)}`}
+                className={buttonVariants({ variant: "outline", className: "h-12 w-full text-base" })}
+              >
+                <QrCode aria-hidden="true" />
+                Afficher le QR pour le groupe
+              </Link>
+              <p className="text-center text-xs text-muted-foreground">
+                Un seul élève l&apos;affiche, les autres le scannent.
+              </p>
+            </div>
+          )}
+        </>
+      ) : (
+        <EtatVide
+          icone={CalendarX2}
+          titre="Pas d'heure d'autonomie aujourd'hui"
+          description="La prochaine s'affichera ici."
+        />
+      )}
+    </main>
+  );
+}
