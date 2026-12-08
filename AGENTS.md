@@ -68,9 +68,9 @@ Respecter l'ordre des priorités suivant :
    - Créer une page de connexion la plus simple et fluide possible.
    - Être force de proposition sur la méthode d'authentification la plus rapide pour l'utilisateur (ex. Passkey / WebAuthn, Magic Link, fournisseur OAuth, etc.).
 4. **Étape 4 — Heures d'autonomie : appel autonome par QR code**
-   - Aucun enseignant : l'appel se fait entre élèves. N'importe quel élève du groupe affiche un QR qui change toutes les 10 s, les autres le scannent pour valider leur présence (le scan fait foi, pas de validation enseignant).
-   - Anti-triche : QR tournant signé (une photo envoyée à un absent ne marche pas) + scan accepté uniquement depuis le Wi-Fi de l'IUT (eduroam).
-   - **4a (fait, version de test)** : connexion étudiant par prénom + nom, QR tournant, pointage présent / retard / absent.
+   - Aucun enseignant : l'appel se fait entre élèves. Chaque élève affiche SON QR (identité signée, change toutes les 10 s), un seul élève du groupe scanne tout le monde dans l'app et voit nom + photo de chacun (le scan fait foi, pas de validation enseignant).
+   - Anti-triche : QR personnel tournant signé (une capture envoyée à un camarade est refusée), vérification visuelle par photo, QR et scan accessibles uniquement depuis le Wi-Fi de l'IUT (eduroam).
+   - **4a (fait, version de test)** : connexion étudiant par prénom + nom, QR personnel tournant, scanner dans l'app, pointage présent / retard / absent.
    - **4b (à venir)** : vraie connexion étudiant (passkey liée au téléphone de l'élève) pour empêcher de pointer au nom d'un autre.
    - **4c (à venir)** : récapitulatif des heures d'autonomie côté enseignant / admin.
 5. **Étape 5 — Refonte UI/UX avec Figma**

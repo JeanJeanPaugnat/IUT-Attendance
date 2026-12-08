@@ -3,24 +3,24 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, CircleAlert } from "lucide-react";
 import {
+  compterPresents,
   concerne,
   estAutonomie,
   estOuvert,
   estSurLeReseauIut,
   ouvrirSeance,
-  ROTATION_QR_MS,
 } from "@/app/lib/autonomie";
 import { getCoursParUid } from "@/app/lib/calendar";
 import { getEtudiantConnecte } from "@/app/lib/etudiants";
 import { formaterHeure, formaterPublic } from "@/app/lib/format";
 import { EtatVide } from "@/components/EtatVide";
-import { QrTournant } from "@/components/etudiant/QrTournant";
+import { Scanneur } from "@/components/etudiant/Scanneur";
 
-export const metadata: Metadata = { title: "QR de présence" };
+export const metadata: Metadata = { title: "Scanner le groupe" };
 
 type PageProps = { params: Promise<{ uid: string }> };
 
-/** Un élève du groupe affiche ce QR : la séance s'ouvre et il est pointé présent. */
+/** Un élève du groupe scanne les QR de tous les autres : ouvrir cette page ouvre la séance. */
 export default async function Page({ params }: PageProps) {
   const etudiant = await getEtudiantConnecte();
   if (!etudiant) redirect("/etudiant/connexion");
@@ -36,6 +36,7 @@ export default async function Page({ params }: PageProps) {
           : null;
 
   if (cours && !probleme) await ouvrirSeance(cours, etudiant.id);
+  const compte = cours && !probleme ? await compterPresents(cours) : null;
 
   return (
     <main className="mx-auto min-h-dvh max-w-md space-y-6 p-4">
@@ -47,7 +48,7 @@ export default async function Page({ params }: PageProps) {
         Retour
       </Link>
 
-      {cours && !probleme ? (
+      {cours && compte ? (
         <>
           <div className="space-y-1 text-center">
             <h1 className="text-xl font-semibold">{cours.code}</h1>
@@ -55,14 +56,14 @@ export default async function Page({ params }: PageProps) {
               {formaterPublic(cours)} · {formaterHeure(cours.debut)} - {formaterHeure(cours.fin)}
             </p>
           </div>
-          <QrTournant coursUid={cours.uid} rotationMs={ROTATION_QR_MS} />
+          <Scanneur coursUid={cours.uid} presents={compte.presents} total={compte.total} />
           <p className="text-center text-sm text-muted-foreground">
-            Laisse cet écran ouvert. Le QR change toutes les {ROTATION_QR_MS / 1000} secondes :
-            une photo envoyée à quelqu&apos;un d&apos;absent ne marchera pas.
+            Vérifie que la photo correspond à la personne devant toi. Tant qu&apos;un élève n&apos;est
+            pas scanné, il est noté absent.
           </p>
         </>
       ) : (
-        <EtatVide icone={CircleAlert} titre="QR indisponible" description={probleme ?? undefined} />
+        <EtatVide icone={CircleAlert} titre="Scanner indisponible" description={probleme ?? undefined} />
       )}
     </main>
   );

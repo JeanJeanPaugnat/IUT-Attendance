@@ -34,23 +34,28 @@
   En production, mettre `AUTH_URL=https://<domaine>` (HTTPS obligatoire, sauf localhost).
 
 ## Étape 4 — Heures d'autonomie (version de test) ✅
-- Pas d'enseignant : l'appel se fait par **QR code**, entre élèves.
+- Pas d'enseignant : **chaque élève a son QR**, **un élève scanne tout le monde**.
 - **Connexion étudiant** sur `/etudiant/connexion` : prénom + nom, sans mot de passe
   (⚠️ version de test : n'importe qui peut se connecter au nom d'un autre).
-- `/etudiant` : l'heure d'autonomie en cours (ou la prochaine du jour) et le statut de l'élève.
-- **N'importe quel élève du groupe** clique « Afficher le QR » (`/etudiant/qr/<uid>`) :
-  la séance s'ouvre, **tout le groupe est noté absent**, sauf lui.
-- Le QR **change toutes les 10 s** (jeton signé avec `AUTH_SECRET` et daté) : une photo envoyée à un absent
-  ne marche plus. Sous le QR : « 12 / 24 présents ».
-- Les autres le scannent avec l'**appareil photo** → `/etudiant/scan` → bouton « Je suis présent·e »
-  (30 s pour ouvrir la page, 2 min pour appuyer). L'absence est retirée, ou devient un **retard** après 15 min.
+- `/etudiant` : l'heure d'autonomie en cours (ou la prochaine du jour) et **le QR personnel** de l'élève.
+  - Le QR contient l'identité de l'élève, signée avec `AUTH_SECRET` et datée, et **change toutes les 10 s** :
+    une capture d'écran envoyée à un camarade est refusée (QR de plus de 20 s).
+  - Dès que l'élève a été scanné, le QR laisse place à « Présence enregistrée ».
+- **Un élève du groupe** clique « Je scanne pour le groupe » (`/etudiant/scanner/<uid>`) :
+  - la séance s'ouvre, **tout le groupe est noté absent**, sauf lui ;
+  - il scanne les téléphones un par un avec la caméra (dans l'app) et voit **le nom et la photo** de chacun
+    pour vérifier que c'est la bonne personne ;
+  - compteur « 12 / 24 présents » et liste des élèves scannés. Retard après 15 min.
 - Pas de validation par un enseignant : le scan fait foi.
-- **Wi-Fi de l'IUT (eduroam)** : mettre `AUTONOMIE_RESEAUX=164.81.,…` (débuts d'IP autorisés) dans le `.env`
-  pour refuser les scans hors IUT. Vide = pas de contrôle.
-- Chacun son espace : un étudiant connecté ne peut pas aller sur les pages enseignant, et inversement.
-- En base : `appels.ouvert_par` = l'élève qui a ouvert la séance (`saisi_par` reste vide) —
+- **Wi-Fi de l'IUT (eduroam)** : `AUTONOMIE_RESEAUX=164.81.,…` (débuts d'IP autorisés) dans le `.env`.
+  Vérifié pour afficher son QR ET pour scanner : impossible d'afficher son QR depuis chez soi. Vide = pas de contrôle.
+- Un étudiant ne voit que les photos de sa promo. Chacun son espace : un étudiant ne peut pas aller sur les pages enseignant.
+- En base : `appels.ouvert_par` = l'élève qui scanne (`saisi_par` reste vide) —
   migration `supabase/migrations/2026-12-08_autonomie.sql`.
-- En développement : le créneau n'est pas vérifié (on peut tester à toute heure), `/etudiant?quand=2026-12-08T10:05`.
+- **Tester** : la caméra exige HTTPS (ou `localhost`) → passer par un tunnel
+  (`npx cloudflared tunnel --url http://localhost:3000` et mettre l'adresse dans `AUTH_URL`).
+  En développement, le créneau n'est pas vérifié (test à toute heure), `/etudiant?quand=2026-12-08T10:05`.
+- Effacer les tests : `DELETE FROM appels WHERE cours_type = 'Autonomie';`
 
 ## Base de données
 - On ne stocke que les retards et les absences (moins de lignes en base).

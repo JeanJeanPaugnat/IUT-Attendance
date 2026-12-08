@@ -1,13 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CalendarX2, QrCode } from "lucide-react";
+import { CalendarX2, ScanLine } from "lucide-react";
 import { deconnecterEtudiant } from "@/app/lib/actions-etudiant";
-import { compterPresents, estOuvert, getAutonomieActuelle, getStatut } from "@/app/lib/autonomie";
+import {
+  compterPresents,
+  estOuvert,
+  getAutonomieActuelle,
+  getStatut,
+  ROTATION_QR_MS,
+} from "@/app/lib/autonomie";
 import { lireDateParis } from "@/app/lib/calendar";
 import { getEtudiantConnecte } from "@/app/lib/etudiants";
 import { EtatVide } from "@/components/EtatVide";
-import { StatutPointage } from "@/components/etudiant/StatutPointage";
+import { MonQr } from "@/components/etudiant/MonQr";
 import { Entete } from "@/components/navigation/Entete";
 import { CarteCours } from "@/components/planning/CarteCours";
 import { buttonVariants } from "@/components/ui/button";
@@ -47,22 +53,24 @@ export default async function Page({ searchParams }: PageProps) {
       {autonomie && compte ? (
         <>
           <CarteCours cours={autonomie.cours} statut={autonomie.statut} nombreEleves={compte.total} />
-          <StatutPointage statut={statut} />
           {estOuvert(autonomie.cours, maintenant) && (
-            <div className="space-y-2">
-              <Link
-                // Pas de préchargement : ouvrir cette page ouvre la séance.
-                prefetch={false}
-                href={`/etudiant/qr/${encodeURIComponent(autonomie.cours.uid)}`}
-                className={buttonVariants({ variant: "outline", className: "h-12 w-full text-base" })}
-              >
-                <QrCode aria-hidden="true" />
-                Afficher le QR pour le groupe
-              </Link>
-              <p className="text-center text-xs text-muted-foreground">
-                Un seul élève l&apos;affiche, les autres le scannent.
-              </p>
-            </div>
+            <>
+              <MonQr coursUid={autonomie.cours.uid} statutInitial={statut} rotationMs={ROTATION_QR_MS} />
+              <div className="space-y-2">
+                <Link
+                  // Pas de préchargement : ouvrir le scanner ouvre la séance.
+                  prefetch={false}
+                  href={`/etudiant/scanner/${encodeURIComponent(autonomie.cours.uid)}`}
+                  className={buttonVariants({ variant: "outline", className: "h-12 w-full text-base" })}
+                >
+                  <ScanLine aria-hidden="true" />
+                  Je scanne pour le groupe
+                </Link>
+                <p className="text-center text-xs text-muted-foreground">
+                  Un seul élève scanne les QR de tous les autres.
+                </p>
+              </div>
+            </>
           )}
         </>
       ) : (
