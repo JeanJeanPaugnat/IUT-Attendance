@@ -6,12 +6,18 @@ import { authConfig } from './auth.config';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/types';
 import { sql } from '@/app/lib/db';
 import { verifierConnexion } from '@/app/lib/passkeys';
+import { trouverEtudiant } from '@/app/lib/etudiants';
 
 type CompteEnseignant = { id: string; email: string; name: string; password: string | null };
 
 const IdentifiantsSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   password: z.string().min(6),
+});
+
+const IdentiteEtudiantSchema = z.object({
+  nom: z.string().trim().min(1),
+  prenom: z.string().trim().min(1),
 });
 
 async function getCompte(email: string): Promise<CompteEnseignant | undefined> {
@@ -72,6 +78,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!compte) return null;
 
         return { id: compte.id, email: compte.email, name: compte.name };
+      },
+    }),
+    // Étudiants (heures d'autonomie) — VERSION DE TEST : nom + prénom, sans secret.
+    Credentials({
+      id: 'etudiant',
+      async authorize(credentials) {
+        const identite = IdentiteEtudiantSchema.safeParse(credentials);
+        if (!identite.success) return null;
+
+        const etudiant = await trouverEtudiant(identite.data.nom, identite.data.prenom);
+        if (!etudiant) return null;
+
+        return { id: etudiant.id, name: `${etudiant.prenom} ${etudiant.nom}`, profil: 'etudiant' };
       },
     }),
   ],

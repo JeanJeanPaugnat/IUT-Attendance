@@ -10,12 +10,14 @@ interface EnteteProps {
   date: Date;
   /** Affiche le lien vers la gestion des comptes. */
   admin?: boolean;
+  /** Action du bouton de déconnexion (par défaut : retour à la connexion enseignant). */
+  deconnexion?: () => Promise<void>;
 }
 
 const BOUTON_ICONE =
   "grid size-11 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
 
-export function Entete({ prenom, nom, date, admin = false }: EnteteProps) {
+export function Entete({ prenom, nom, date, admin = false, deconnexion = seDeconnecter }: EnteteProps) {
   return (
     <header className="flex items-center justify-between gap-4">
       <div className="space-y-1">
@@ -36,7 +38,7 @@ export function Entete({ prenom, nom, date, admin = false }: EnteteProps) {
         <Avatar className="size-11">
           <AvatarFallback>{initiales(prenom, nom)}</AvatarFallback>
         </Avatar>
-        <form action={seDeconnecter}>
+        <form action={deconnexion}>
           <button
             type="submit"
             aria-label="Se déconnecter"

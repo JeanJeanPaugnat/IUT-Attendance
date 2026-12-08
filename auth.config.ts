@@ -8,19 +8,46 @@ export const authConfig = {
   // Rester connecté 30 jours : l'enseignant ne se reconnecte pas à chaque cours.
   session: { strategy: 'jwt', maxAge: 30 * 24 * 60 * 60 },
   callbacks: {
-    // Toute l'application est réservée aux comptes connectés, sauf /login et /activer.
+    /**
+     * Toute l'application est réservée aux comptes connectés, sauf les pages de connexion
+     * et /activer. Chacun reste dans son espace : /etudiant pour les étudiants, le reste
+     * pour les enseignants.
+     */
     authorized({ auth, request: { nextUrl } }) {
-      const connecte = !!auth?.user;
+      const chemin = nextUrl.pathname;
+      const profil = auth?.user ? auth.user.profil : null;
+      const accueil = profil === 'etudiant' ? '/etudiant' : '/accueil';
+
       // Lien d'activation : l'enseignant n'a pas encore de compte utilisable.
-      if (nextUrl.pathname.startsWith('/activer/')) return true;
-      if (nextUrl.pathname.startsWith('/login')) {
-        return connecte ? Response.redirect(new URL('/accueil', nextUrl)) : true;
+      if (chemin.startsWith('/activer/')) return true;
+
+      if (chemin.startsWith('/login') || chemin.startsWith('/etudiant/connexion')) {
+        return profil ? Response.redirect(new URL(accueil, nextUrl)) : true;
       }
-      return connecte; // false = redirection vers /login
+
+      const espaceEtudiant = chemin.startsWith('/etudiant');
+      if (!profil) {
+        if (!espaceEtudiant) return false; // false = redirection vers /login
+        // Ex. un QR scanné avant de s'être connecté : on y revient après la connexion.
+        const connexion = new URL('/etudiant/connexion', nextUrl);
+        connexion.searchParams.set('callbackUrl', chemin + nextUrl.search);
+        return Response.redirect(connexion);
+      }
+
+      if (espaceEtudiant !== (profil === 'etudiant')) {
+        return Response.redirect(new URL(accueil, nextUrl));
+      }
+      return true;
     },
-    // L'id de l'enseignant (token.sub) est exposé dans la session.
+    // Le profil est gardé dans le jeton à la connexion (absent = ancien jeton enseignant).
+    jwt({ token, user }) {
+      if (user) token.profil = user.profil ?? 'enseignant';
+      return token;
+    },
+    // L'id du compte (token.sub) et son profil sont exposés dans la session.
     session({ session, token }) {
       if (token.sub) session.user.id = token.sub;
+      session.user.profil = token.profil ?? 'enseignant';
       return session;
     },
   },

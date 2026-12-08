@@ -68,8 +68,11 @@ CREATE TABLE IF NOT EXISTS appels (
   cours_type   TEXT NOT NULL,                  -- 'CM' | 'TD' | 'TP'
   cours_debut  TIMESTAMPTZ NOT NULL,
   saisi_par    UUID REFERENCES enseignants (id) ON DELETE SET NULL,
+  -- Heure d'autonomie : l'élève qui a ouvert la séance en affichant le QR (saisi_par reste NULL).
+  ouvert_par   UUID REFERENCES etudiants (id) ON DELETE SET NULL,
   saisi_le     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE appels ADD COLUMN IF NOT EXISTS ouvert_par UUID REFERENCES etudiants (id) ON DELETE SET NULL;
 
 -- Bilans : « absences de la semaine »
 CREATE INDEX IF NOT EXISTS appels_debut_idx ON appels (cours_debut);
