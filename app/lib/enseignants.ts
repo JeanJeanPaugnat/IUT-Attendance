@@ -5,6 +5,7 @@ import { cache } from 'react';
 import { auth } from '@/auth';
 import { sql } from './db';
 import type { Enseignant } from './definitions';
+import { estCompteDeTest } from './mode-test';
 
 export async function getEnseignantParNomIcs(nomIcs: string): Promise<Enseignant | null> {
   const [enseignant] = await sql<Enseignant[]>`
@@ -28,9 +29,15 @@ export const getCompteConnecte = cache(async function getCompteConnecte(): Promi
   return enseignant ?? null;
 });
 
-/** Le mode test (choix du prof et de l'heure) : en développement et pour un admin uniquement. */
+/**
+ * Le mode test (choix du prof et de l'heure) :
+ *  - en développement : tout admin ;
+ *  - en production : seulement les emails listés dans COMPTES_MODE_TEST (séparés par des virgules).
+ */
 export function peutTester(compte: Enseignant | null): boolean {
-  return process.env.NODE_ENV !== 'production' && compte?.role === 'admin';
+  if (!compte) return false;
+  if (process.env.NODE_ENV !== 'production') return compte.role === 'admin';
+  return estCompteDeTest(compte.email);
 }
 
 /**

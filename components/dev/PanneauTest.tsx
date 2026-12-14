@@ -12,12 +12,10 @@ interface PanneauTestProps {
 }
 
 /**
- * DÉVELOPPEMENT UNIQUEMENT, pour les admins : choisir l'enseignant et le moment simulés
- * (remplit ?prof= et ?quand= dans l'URL). N'est jamais affiché en production.
+ * Choisir l'enseignant et le moment simulés (remplit ?prof= et ?quand= dans l'URL).
+ * Affiché seulement si `peutTester(compte)` (voir app/lib/enseignants.ts).
  */
 export async function PanneauTest({ prof, maintenant }: PanneauTestProps) {
-  if (process.env.NODE_ENV === "production") return null;
-
   const [enseignants, coursDuJour] = await Promise.all([
     getEnseignants(),
     prof ? getCoursEnseignant(prof, maintenant) : [],

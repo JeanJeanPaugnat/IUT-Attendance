@@ -15,7 +15,7 @@ import { FormulaireAppel } from "@/components/student/FormulaireAppel";
 export const metadata: Metadata = { title: "Accueil" };
 
 type PageProps = {
-  // Mode test (admin, en développement) : ?prof=NOM Prénom et ?quand=2026-12-03T10:00.
+  // Mode test (voir peutTester) : ?prof=NOM Prénom et ?quand=2026-12-03T10:00.
   searchParams: Promise<{ prof?: string; quand?: string }>;
 };
 

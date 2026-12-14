@@ -69,11 +69,16 @@
 - Pas de photo = initiales à la place.
 - Nécessite `SUPABASE_URL` et `SUPABASE_SECRET_KEY` dans le `.env` (clé secrète : serveur uniquement).
 
-## Pour tester (dev uniquement, compte admin)
+## Pour tester (mode test)
 - Compte de test : MORA Frédéric (admin).
 - Panneau « Mode test » en haut de `/accueil` : choisir le prof, la date et l'heure.
 - Ou directement dans l'URL : `/accueil?prof=MORA Frédéric&quand=2026-12-03T10:05`.
-- Le panneau n'apparaît que pour un admin, et jamais en production.
+- En développement : visible pour tout admin.
+- En production : visible seulement pour les emails listés dans `COMPTES_MODE_TEST`
+  (variable d'environnement, séparés par des virgules), ex. `COMPTES_MODE_TEST=demo@iut.fr`.
+- Côté élève : même liste (emails d'élèves acceptés). Panneau « Mode test » en haut de `/etudiant`
+  pour se placer à une heure d'autonomie ; le créneau n'est alors plus vérifié (QR et scan).
+  Pour une démo : 2 comptes élèves de test du même groupe (l'un affiche son QR, l'autre scanne).
 
 ## À venir
 - Étape 4 (suite) : vraie connexion étudiant (passkey liée au téléphone), récap des heures d'autonomie pour les enseignants.

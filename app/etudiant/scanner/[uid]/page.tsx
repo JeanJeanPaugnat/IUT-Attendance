@@ -29,7 +29,7 @@ export default async function Page({ params }: PageProps) {
   const probleme =
     !cours || !estAutonomie(cours) || !concerne(cours, etudiant)
       ? "Cette heure d'autonomie n'est pas celle de ton groupe."
-      : !estOuvert(cours)
+      : !estOuvert(cours, etudiant)
         ? "Cette heure d'autonomie n'a pas lieu maintenant."
         : !(await estSurLeReseauIut())
           ? "Connecte-toi au Wi-Fi de l'IUT (eduroam) puis réessaie."
