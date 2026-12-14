@@ -36,17 +36,19 @@ interface LigneAppelProps {
   onChange: (statut: StatutPresence) => void;
   /** Rang dans la liste, pour l'entrée en cascade. */
   rang?: number;
+  /** Joue l'entrée en cascade au montage (non quand la liste revient après le bilan). */
+  entree?: boolean;
 }
 
 /** Un élève et ses 3 boutons radio Présent / Retard / Absent (champ `statut-<id>`). */
-export function LigneAppel({ eleve, statut, onChange, rang = 0 }: LigneAppelProps) {
+export function LigneAppel({ eleve, statut, onChange, rang = 0, entree = true }: LigneAppelProps) {
   const nomComplet = `${eleve.prenom} ${eleve.nom}`;
   const style = STYLE_STATUT[statut];
   const rangActif = OPTIONS_STATUT.findIndex((option) => option.valeur === statut);
 
   return (
     <li
-      className={cn("t-stagger-line flex items-center gap-3 p-3 transition-colors duration-250", style.ligne)}
+      className={cn(entree && "t-stagger-line", "flex items-center gap-3 p-3 transition-colors duration-250", style.ligne)}
       // Cascade plafonnée : les longues listes n'attendent pas.
       style={{ "--i": Math.min(rang, 12) } as CSSProperties}
     >
