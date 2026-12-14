@@ -76,7 +76,7 @@
 - En développement : visible pour tout admin.
 - En production : visible seulement pour les emails listés dans `COMPTES_MODE_TEST`
   (variable d'environnement, séparés par des virgules), ex. `COMPTES_MODE_TEST=demo@iut.fr`.
-- Côté élève : même liste (emails d'élèves acceptés). Panneau « Mode test » en haut de `/etudiant`
+- Côté élève : même liste, mais avec « Prénom Nom » (les élèves n'ont pas d'email en base). Panneau « Mode test » en haut de `/etudiant`
   pour se placer à une heure d'autonomie ; le créneau n'est alors plus vérifié (QR et scan).
   Pour une démo : 2 comptes élèves de test du même groupe (l'un affiche son QR, l'autre scanne).
 

@@ -37,7 +37,7 @@ export const getCompteConnecte = cache(async function getCompteConnecte(): Promi
 export function peutTester(compte: Enseignant | null): boolean {
   if (!compte) return false;
   if (process.env.NODE_ENV !== 'production') return compte.role === 'admin';
-  return estCompteDeTest(compte.email);
+  return estCompteDeTest(compte);
 }
 
 /**

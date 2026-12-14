@@ -46,10 +46,10 @@ export function concerne(cours: Cours, etudiant: Pick<Etudiant, 'annee' | 'group
  */
 export function estOuvert(
   cours: Cours,
-  etudiant: Pick<Etudiant, 'email'>,
+  etudiant: Pick<Etudiant, 'email' | 'prenom' | 'nom'>,
   maintenant: Date = new Date(),
 ): boolean {
-  if (estCompteDeTest(etudiant.email)) return true;
+  if (estCompteDeTest(etudiant)) return true;
   const t = maintenant.getTime();
   return cours.debut.getTime() - OUVERTURE_AVANT_MS <= t && t < cours.fin.getTime();
 }
