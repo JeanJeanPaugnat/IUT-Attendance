@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { CircleAlert, CircleCheck, Users } from "lucide-react";
 import { enregistrerAppel } from "@/app/lib/actions";
 import type { Appel, EleveAppel } from "@/app/lib/appel";
@@ -35,11 +35,19 @@ export function FormulaireAppel({ coursUid, eleves, appel }: FormulaireAppelProp
     setStatuts((precedents) => ({ ...precedents, [id]: statut }));
   }
 
+  // Envoi via onSubmit (et non `action={...}`) : React 19 réinitialise le formulaire
+  // après une action, ce qui remettait visuellement tous les élèves « présent ».
+  function valider(evenement: FormEvent<HTMLFormElement>) {
+    evenement.preventDefault();
+    const donnees = new FormData(evenement.currentTarget);
+    startTransition(() => action(donnees));
+  }
+
   const total = { present: 0, retard: 0, absent: 0 };
   for (const statut of Object.values(statuts)) total[statut]++;
 
   return (
-    <form action={action} className="space-y-4">
+    <form onSubmit={valider} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Users className="size-5 text-primary" aria-hidden="true" />
