@@ -13,6 +13,7 @@ import {
 import { getCoursParUid } from "@/app/lib/calendar";
 import { getEtudiantConnecte } from "@/app/lib/etudiants";
 import { formaterHeure, formaterPublic } from "@/app/lib/format";
+import { Apparition } from "@/components/effets/Apparition";
 import { EtatVide } from "@/components/EtatVide";
 import { Scanneur } from "@/components/etudiant/Scanneur";
 
@@ -42,7 +43,7 @@ export default async function Page({ params }: PageProps) {
     <main className="mx-auto min-h-dvh max-w-md space-y-6 p-4">
       <Link
         href="/etudiant"
-        className="inline-flex h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+        className="surface inline-flex h-11 items-center gap-2 rounded-full pr-4 pl-3 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
         Retour
@@ -50,14 +51,16 @@ export default async function Page({ params }: PageProps) {
 
       {cours && compte ? (
         <>
-          <div className="space-y-1 text-center">
-            <h1 className="text-xl font-semibold">{cours.code}</h1>
-            <p className="text-sm text-muted-foreground">
-              {formaterPublic(cours)} · {formaterHeure(cours.debut)} - {formaterHeure(cours.fin)}
+          <Apparition className="space-y-1 text-center">
+            <h1 className="text-2xl font-semibold tracking-tight">{cours.code}</h1>
+            <p className="font-mono text-xs tracking-wide text-muted-foreground">
+              {formaterPublic(cours)} · {formaterHeure(cours.debut)} – {formaterHeure(cours.fin)}
             </p>
-          </div>
-          <Scanneur coursUid={cours.uid} presents={compte.presents} total={compte.total} />
-          <p className="text-center text-sm text-muted-foreground">
+          </Apparition>
+          <Apparition rang={1}>
+            <Scanneur coursUid={cours.uid} presents={compte.presents} total={compte.total} />
+          </Apparition>
+          <p className="text-center text-sm text-balance text-muted-foreground">
             Vérifie que la photo correspond à la personne devant toi. Tant qu&apos;un élève n&apos;est
             pas scanné, il est noté absent.
           </p>

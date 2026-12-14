@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CalendarX2, ScanLine } from "lucide-react";
+import { Apparition } from "@/components/effets/Apparition";
 import { deconnecterEtudiant } from "@/app/lib/actions-etudiant";
 import {
   compterPresents,
@@ -18,7 +19,6 @@ import { EtatVide } from "@/components/EtatVide";
 import { MonQr } from "@/components/etudiant/MonQr";
 import { Entete } from "@/components/navigation/Entete";
 import { CarteCours } from "@/components/planning/CarteCours";
-import { buttonVariants } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "Heure d'autonomie" };
 
@@ -59,21 +59,23 @@ export default async function Page({ searchParams }: PageProps) {
           <CarteCours cours={autonomie.cours} statut={autonomie.statut} nombreEleves={compte.total} />
           {estOuvert(autonomie.cours, etudiant, maintenant) && (
             <>
-              <MonQr coursUid={autonomie.cours.uid} statutInitial={statut} rotationMs={ROTATION_QR_MS} />
-              <div className="space-y-2">
+              <Apparition rang={4}>
+                <MonQr coursUid={autonomie.cours.uid} statutInitial={statut} rotationMs={ROTATION_QR_MS} />
+              </Apparition>
+              <Apparition rang={5} className="space-y-2">
                 <Link
                   // Pas de préchargement : ouvrir le scanner ouvre la séance.
                   prefetch={false}
                   href={`/etudiant/scanner/${encodeURIComponent(autonomie.cours.uid)}`}
-                  className={buttonVariants({ variant: "outline", className: "h-12 w-full text-base" })}
+                  className="surface flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-base font-semibold transition-transform duration-150 hover:bg-white/10 active:scale-[0.98]"
                 >
-                  <ScanLine aria-hidden="true" />
+                  <ScanLine className="size-5 text-sky-300" aria-hidden="true" />
                   Je scanne pour le groupe
                 </Link>
                 <p className="text-center text-xs text-muted-foreground">
                   Un seul élève scanne les QR de tous les autres.
                 </p>
-              </div>
+              </Apparition>
             </>
           )}
         </>

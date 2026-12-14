@@ -2,9 +2,13 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
-import { CircleAlert, Fingerprint, LoaderCircle } from "lucide-react";
+import { Fingerprint, LoaderCircle } from "lucide-react";
 import { activerAvecMotDePasse } from "@/app/lib/actions";
 import { connexionParPasskey, creationDePasskey } from "@/app/lib/passkeys-navigateur";
+import { BOUTON_PRINCIPAL } from "@/components/auth/BoutonPasskey";
+import { CHAMP, Separateur } from "@/components/auth/EcranConnexion";
+import { Halo } from "@/components/effets/Halo";
+import { MessageErreur } from "@/components/MessageErreur";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -20,8 +24,11 @@ export function FormulaireActivation({ jeton }: FormulaireActivationProps) {
     activerAvecMotDePasse.bind(null, jeton),
     undefined,
   );
+  // Numéro de tentative : rejoue la secousse même si l'erreur est identique.
+  const [essais, setEssais] = useState(0);
 
   function creerPasskey() {
+    setEssais((n) => n + 1);
     if (!browserSupportsWebAuthn()) {
       setErreurPasskey("Ce navigateur ne gère pas les passkeys : choisissez un mot de passe.");
       return;
@@ -39,35 +46,28 @@ export function FormulaireActivation({ jeton }: FormulaireActivationProps) {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-2">
-        <Button type="button" onClick={creerPasskey} disabled={passkeyEnCours} className="h-12 w-full text-base">
-          {passkeyEnCours ? (
-            <LoaderCircle className="animate-spin" aria-hidden="true" />
-          ) : (
-            <Fingerprint aria-hidden="true" />
-          )}
-          Créer ma passkey
-        </Button>
+      <div className="space-y-3">
+        <Halo size="sm" colorVariant="colorful" borderRadius={16}>
+          <Button type="button" onClick={creerPasskey} disabled={passkeyEnCours} className={BOUTON_PRINCIPAL}>
+            {passkeyEnCours ? (
+              <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Fingerprint className="size-5" aria-hidden="true" />
+            )}
+            Créer ma passkey
+          </Button>
+        </Halo>
         <p className="text-xs text-muted-foreground">
           Recommandé : vous vous connecterez ensuite avec Face ID, votre empreinte ou le code de votre téléphone.
         </p>
-        {erreurPasskey && (
-          <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
-            <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
-            {erreurPasskey}
-          </p>
-        )}
+        {erreurPasskey && <MessageErreur key={essais}>{erreurPasskey}</MessageErreur>}
       </div>
 
-      <div className="flex items-center gap-3 text-xs text-muted-foreground">
-        <span className="h-px flex-1 bg-border" />
-        ou choisir un mot de passe
-        <span className="h-px flex-1 bg-border" />
-      </div>
+      <Separateur>ou choisir un mot de passe</Separateur>
 
-      <form action={action} className="space-y-4">
+      <form action={action} onSubmit={() => setEssais((n) => n + 1)} className="space-y-3">
         <div className="space-y-1.5">
-          <label htmlFor="password" className="text-sm font-medium">
+          <label htmlFor="password" className="sr-only">
             Nouveau mot de passe
           </label>
           <Input
@@ -76,21 +76,17 @@ export function FormulaireActivation({ jeton }: FormulaireActivationProps) {
             type="password"
             // « new-password » : le gestionnaire de mots de passe propose d'en générer un.
             autoComplete="new-password"
+            placeholder="Nouveau mot de passe"
             required
             minLength={8}
-            className="h-12 text-base"
+            className={CHAMP}
           />
-          <p className="text-xs text-muted-foreground">8 caractères minimum.</p>
+          <p className="px-1 text-xs text-muted-foreground">8 caractères minimum.</p>
         </div>
 
-        {erreurMotDePasse && (
-          <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
-            <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
-            {erreurMotDePasse}
-          </p>
-        )}
+        {erreurMotDePasse && <MessageErreur key={essais}>{erreurMotDePasse}</MessageErreur>}
 
-        <Button type="submit" variant="outline" disabled={motDePasseEnCours} className="h-12 w-full text-base">
+        <Button type="submit" variant="outline" disabled={motDePasseEnCours} className="surface h-13 w-full rounded-xl text-base">
           {motDePasseEnCours && <LoaderCircle className="animate-spin" aria-hidden="true" />}
           Activer avec ce mot de passe
         </Button>

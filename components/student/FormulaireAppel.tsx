@@ -1,10 +1,13 @@
 "use client";
 
-import { startTransition, useActionState, useState, type FormEvent } from "react";
-import { CircleAlert, CircleCheck, Users } from "lucide-react";
+import { startTransition, useActionState, useState, type CSSProperties, type FormEvent } from "react";
 import { enregistrerAppel } from "@/app/lib/actions";
 import type { Appel, EleveAppel } from "@/app/lib/appel";
 import type { StatutPresence } from "@/app/lib/definitions";
+import { CheckSucces } from "@/components/effets/CheckSucces";
+import { Chiffre } from "@/components/effets/Chiffre";
+import { Halo } from "@/components/effets/Halo";
+import { MessageErreur } from "@/components/MessageErreur";
 import { Button } from "@/components/ui/button";
 import { LigneAppel } from "./LigneAppel";
 import { cn } from "@/lib/utils";
@@ -12,6 +15,12 @@ import { cn } from "@/lib/utils";
 function pluriel(nombre: number, mot: string): string {
   return nombre > 1 ? `${mot}s` : mot;
 }
+
+const COMPTEURS = [
+  { statut: "present", mot: "présent", couleur: "text-present", fond: "from-present/20" },
+  { statut: "retard", mot: "retard", couleur: "text-retard", fond: "from-retard/20" },
+  { statut: "absent", mot: "absent", couleur: "text-absent", fond: "from-absent/20" },
+] satisfies { statut: StatutPresence; mot: string; couleur: string; fond: string }[];
 
 interface FormulaireAppelProps {
   coursUid: string;
@@ -29,6 +38,8 @@ export function FormulaireAppel({ coursUid, eleves, appel }: FormulaireAppelProp
     enregistrerAppel.bind(null, coursUid),
     null
   );
+  // Numéro d'envoi : rejoue l'animation du retour même si le message est identique.
+  const [envois, setEnvois] = useState(0);
   const dejaFait = appel.fait;
 
   function changerStatut(id: string, statut: StatutPresence) {
@@ -40,6 +51,7 @@ export function FormulaireAppel({ coursUid, eleves, appel }: FormulaireAppelProp
   function valider(evenement: FormEvent<HTMLFormElement>) {
     evenement.preventDefault();
     const donnees = new FormData(evenement.currentTarget);
+    setEnvois((n) => n + 1);
     startTransition(() => action(donnees));
   }
 
@@ -48,29 +60,27 @@ export function FormulaireAppel({ coursUid, eleves, appel }: FormulaireAppelProp
 
   return (
     <form onSubmit={valider} className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Users className="size-5 text-primary" aria-hidden="true" />
-          <h2 className="text-lg font-semibold">Appel</h2>
-        </div>
-        <p className="text-sm text-muted-foreground" aria-live="polite">
-          <span className="font-semibold text-emerald-700">{total.present}</span> {pluriel(total.present, "présent")} ·{" "}
-          <span className="font-semibold text-amber-600">{total.retard}</span> {pluriel(total.retard, "retard")} ·{" "}
-          <span className="font-semibold text-red-600">{total.absent}</span> {pluriel(total.absent, "absent")}
-        </p>
+      <div className="t-stagger-line grid grid-cols-3 gap-2" style={{ "--i": 4 } as CSSProperties} aria-live="polite">
+        {COMPTEURS.map(({ statut, mot, couleur, fond }) => (
+          <div key={statut} className={cn("surface rounded-2xl bg-linear-to-b to-transparent p-3", fond)}>
+            <Chiffre valeur={total[statut]} className={cn("font-mono text-3xl font-semibold", couleur)} />
+            <p className="text-xs text-muted-foreground">{pluriel(total[statut], mot)}</p>
+          </div>
+        ))}
       </div>
 
       {!dejaFait && (
-        <p className="text-sm text-muted-foreground">
-          Tous les élèves sont présents par défaut : indiquez seulement les retards et les absents.
+        <p className="t-stagger-line text-sm text-muted-foreground" style={{ "--i": 5 } as CSSProperties}>
+          Tout le monde est présent par défaut : touchez seulement les retards et les absents.
         </p>
       )}
 
-      <ul className="divide-y overflow-hidden rounded-2xl border">
-        {eleves.map((eleve) => (
+      <ul className="surface divide-y overflow-hidden rounded-[28px]">
+        {eleves.map((eleve, i) => (
           <LigneAppel
             key={eleve.id}
             eleve={eleve}
+            rang={i + 5}
             statut={statuts[eleve.id]}
             onChange={(statut) => changerStatut(eleve.id, statut)}
           />
@@ -78,30 +88,39 @@ export function FormulaireAppel({ coursUid, eleves, appel }: FormulaireAppelProp
       </ul>
 
       {/* Barre d'action collée en bas de l'écran : toujours à portée de pouce. */}
-      <div className="sticky bottom-0 -mx-4 space-y-2 border-t bg-background/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur">
-        {etat && (
-          <p
-            role="status"
-            className={cn(
-              "flex items-center gap-2 text-sm font-medium",
-              etat.succes ? "text-emerald-700" : "text-destructive"
-            )}
-          >
+      <div className="sticky bottom-0 -mx-4 space-y-3 bg-linear-to-t from-background via-background/90 to-transparent p-4 pt-8 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {etat && !enCours && (
+          <div key={envois} className="t-toast-in">
             {etat.succes ? (
-              <CircleCheck className="size-4" aria-hidden="true" />
+              <p
+                role="status"
+                className="surface flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium text-present"
+              >
+                <span className="grid size-8 place-items-center rounded-full bg-present/15">
+                  <CheckSucces className="size-5" />
+                </span>
+                {etat.message}
+              </p>
             ) : (
-              <CircleAlert className="size-4" aria-hidden="true" />
+              <MessageErreur>{etat.message}</MessageErreur>
             )}
-            {etat.message}
-          </p>
+          </div>
         )}
-        <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={enCours}>
-          {enCours
-            ? "Enregistrement…"
-            : dejaFait
-              ? "Mettre à jour l'appel"
-              : "Valider l'appel"}
-        </Button>
+        {/* Pendant l'enregistrement, un trait lumineux parcourt le bas du bouton. */}
+        <Halo size="line" active={enCours} colorVariant="colorful" borderRadius={18}>
+          <Button
+            type="submit"
+            size="lg"
+            disabled={enCours}
+            className="h-14 w-full rounded-[18px] bg-linear-to-r from-violet-400 via-fuchsia-400 to-sky-400 text-base font-semibold text-background shadow-[0_8px_30px] shadow-violet-500/30 hover:opacity-90 disabled:opacity-80"
+          >
+            {enCours
+              ? "Enregistrement…"
+              : dejaFait
+                ? "Mettre à jour l'appel"
+                : "Valider l'appel"}
+          </Button>
+        </Halo>
       </div>
     </form>
   );

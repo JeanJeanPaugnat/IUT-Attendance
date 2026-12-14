@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LinkIcon } from "lucide-react";
 import { getEnseignantParJeton } from "@/app/lib/comptes";
+import { EcranConnexion } from "@/components/auth/EcranConnexion";
 import { FormulaireActivation } from "@/components/auth/FormulaireActivation";
 import { EtatVide } from "@/components/EtatVide";
 
@@ -14,26 +15,31 @@ export default async function Page({ params }: PageProps) {
   const { jeton } = await params;
   const enseignant = await getEnseignantParJeton(jeton);
 
-  return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-8 p-6">
-      {enseignant ? (
-        <>
-          <div className="space-y-2">
-            <h1 className="text-2xl font-semibold">Bienvenue, {enseignant.prenom}</h1>
-            <p className="text-sm text-muted-foreground">
-              Activez votre compte <span className="font-medium text-foreground">{enseignant.email}</span> pour
-              faire l&apos;appel depuis votre téléphone.
-            </p>
-          </div>
-          <FormulaireActivation jeton={jeton} />
-        </>
-      ) : (
+  if (!enseignant) {
+    return (
+      <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center p-6">
         <EtatVide
           icone={LinkIcon}
           titre="Lien expiré ou déjà utilisé"
           description="Demandez un nouveau lien d'activation à un administrateur."
         />
-      )}
-    </main>
+      </main>
+    );
+  }
+
+  return (
+    <EcranConnexion
+      surtitre="Activation du compte"
+      titre={<>Bienvenue, {enseignant.prenom}</>}
+      description={
+        <>
+          Activez votre compte <span className="font-medium text-foreground">{enseignant.email}</span> pour faire
+          l&apos;appel depuis votre téléphone.
+        </>
+      }
+      orbe="shaping"
+    >
+      <FormulaireActivation jeton={jeton} />
+    </EcranConnexion>
   );
 }

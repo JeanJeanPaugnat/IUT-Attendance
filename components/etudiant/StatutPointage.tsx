@@ -1,5 +1,6 @@
-import { CircleCheck, CircleX, Clock3, ScanLine } from "lucide-react";
+import { CircleX, ScanLine } from "lucide-react";
 import type { StatutPresence } from "@/app/lib/definitions";
+import { CheckSucces } from "@/components/effets/CheckSucces";
 import { cn } from "@/lib/utils";
 
 interface StatutPointageProps {
@@ -8,28 +9,38 @@ interface StatutPointageProps {
 }
 
 const STATUTS = {
-  present: { icone: CircleCheck, titre: "Présence enregistrée", couleur: "bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-100" },
-  retard: { icone: Clock3, titre: "Enregistré en retard", couleur: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100" },
-  absent: { icone: CircleX, titre: "Pas encore scanné", couleur: "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-100" },
+  present: { titre: "Présence enregistrée", couleur: "text-present", fond: "from-present/20" },
+  retard: { titre: "Enregistré en retard", couleur: "text-retard", fond: "from-retard/20" },
+  absent: { titre: "Pas encore scanné", couleur: "text-absent", fond: "from-absent/15" },
 } as const;
 
 /** Où en est l'élève pour l'heure d'autonomie en cours. */
 export function StatutPointage({ statut }: StatutPointageProps) {
-  const { icone: Icone, titre, couleur } = statut
+  const pointe = statut === "present" || statut === "retard";
+  const { titre, couleur, fond } = statut
     ? STATUTS[statut]
-    : { icone: ScanLine, titre: "Personne ne scanne encore", couleur: "bg-muted" };
-
-  const aide =
-    statut === "present" || statut === "retard"
-      ? "Rien d'autre à faire."
-      : "Montre ton QR à l'élève qui scanne pour le groupe.";
+    : { titre: "Personne ne scanne encore", couleur: "text-muted-foreground", fond: "from-white/5" };
 
   return (
-    <section className={cn("flex items-center gap-3 rounded-2xl p-4", couleur)}>
-      <Icone className="size-7 shrink-0" aria-hidden="true" />
+    <section
+      // Nouvelle clé au changement de statut : le bloc rejoue son entrée.
+      key={statut ?? "aucun"}
+      className={cn("surface t-toast-in flex items-center gap-4 rounded-3xl bg-linear-to-r to-transparent p-4", fond)}
+    >
+      <span className={cn("grid size-12 shrink-0 place-items-center rounded-2xl bg-current/15", couleur)}>
+        {pointe ? (
+          <CheckSucces className="size-7" />
+        ) : statut ? (
+          <CircleX className="size-6" aria-hidden="true" />
+        ) : (
+          <ScanLine className="size-6" aria-hidden="true" />
+        )}
+      </span>
       <div className="space-y-0.5">
-        <p className="font-semibold">{titre}</p>
-        <p className="text-sm opacity-80">{aide}</p>
+        <p className={cn("font-semibold", pointe && couleur)}>{titre}</p>
+        <p className="text-sm text-muted-foreground">
+          {pointe ? "Rien d'autre à faire." : "Montre ton QR à l'élève qui scanne pour le groupe."}
+        </p>
       </div>
     </section>
   );

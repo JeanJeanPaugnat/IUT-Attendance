@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import QRCode from "qrcode";
-import { CircleAlert, LoaderCircle } from "lucide-react";
 import { genererMonQr } from "@/app/lib/actions-etudiant";
 import type { StatutPresence } from "@/app/lib/definitions";
+import { Halo } from "@/components/effets/Halo";
+import { Orbe } from "@/components/effets/Orbe";
 import { StatutPointage } from "@/components/etudiant/StatutPointage";
+import { MessageErreur } from "@/components/MessageErreur";
 
 interface MonQrProps {
   coursUid: string;
@@ -61,19 +63,32 @@ export function MonQr({ coursUid, statutInitial, rotationMs }: MonQrProps) {
 
       {!pointe &&
         (erreur ? (
-          <p role="alert" className="flex items-center gap-2 rounded-2xl bg-muted p-4 text-sm text-destructive">
-            <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
-            {erreur}
-          </p>
+          <MessageErreur>{erreur}</MessageErreur>
         ) : image ? (
-          // Fond blanc obligatoire : un QR sur fond sombre se scanne mal.
-          <div className="rounded-3xl bg-white p-3">
-            {/* eslint-disable-next-line @next/next/no-img-element -- image générée (data URL) */}
-            <img src={image} alt="Mon QR code de présence" className="aspect-square w-full" />
+          <div className="t-toast-in space-y-3">
+            {/* Le halo pulse autour du QR tant qu'il attend d'être scanné. */}
+            <Halo size="pulse-outside" colorVariant="colorful" borderRadius={32}>
+              {/* Fond blanc obligatoire : un QR sur fond sombre se scanne mal. */}
+              <div className="rounded-[32px] bg-white p-4">
+                {/* eslint-disable-next-line @next/next/no-img-element -- image générée (data URL) */}
+                <img src={image} alt="Mon QR code de présence" className="aspect-square w-full" />
+              </div>
+            </Halo>
+            {/* Barre qui se vide jusqu'au prochain QR (nouvelle clé = repart pleine). */}
+            <div className="h-1 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+              <div
+                key={image}
+                className="t-compte-a-rebours h-full rounded-full bg-linear-to-r from-violet-400 to-sky-400"
+                style={{ "--duree": `${rotationMs}ms` } as CSSProperties}
+              />
+            </div>
+            <p className="text-center text-xs text-muted-foreground">
+              QR personnel renouvelé toutes les {Math.round(rotationMs / 1000)} s : une capture ne marche pas.
+            </p>
           </div>
         ) : (
-          <div className="grid aspect-square w-full place-items-center rounded-3xl bg-muted">
-            <LoaderCircle className="size-8 animate-spin text-muted-foreground" aria-hidden="true" />
+          <div className="surface grid aspect-square w-full place-items-center rounded-[32px]">
+            <Orbe state="connecting" size={64} aria-label="Génération du QR code" />
           </div>
         ))}
     </div>

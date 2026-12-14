@@ -1,14 +1,7 @@
 import "@/app/ui/global.css";
-import { inter } from "@/app/ui/fonts";
-import { BarreNavigation } from "@/components/navigation/BarreNav";
-import type { Metadata } from "next";
-import { Geist } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { geist, geistMono } from "@/app/ui/fonts";
 import { cn } from "@/lib/utils";
-
-const geist = Geist({
-  subsets: ["latin"],
-  variable: "--font-sans",
-});
 
 export const metadata: Metadata = {
   title: {
@@ -18,18 +11,18 @@ export const metadata: Metadata = {
   description: "Application de gestion des présences et absences des élèves.",
 };
 
+export const viewport: Viewport = {
+  themeColor: "#0d0e1a",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr" className={cn("font-sans", geist.variable)}>
-      <body className={`${inter.className} antialiased`}>
-        {children}
-
-        {/* <BarreNavigation /> */}
-      </body>
+    <html lang="fr" className={cn("dark", geist.variable, geistMono.variable)}>
+      <body className="font-sans antialiased">{children}</body>
     </html>
   );
 }

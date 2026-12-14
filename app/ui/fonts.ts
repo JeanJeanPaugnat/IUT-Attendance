@@ -1,8 +1,5 @@
-import { Inter } from 'next/font/google';
+import { Geist, Geist_Mono } from "next/font/google";
 
-export const inter = Inter({ subsets: ['latin']});
+export const geist = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 
-
-import { Lusitana } from 'next/font/google';
-
-export const lusitana = Lusitana({ weight:'400', subsets: ['latin']});
+export const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });

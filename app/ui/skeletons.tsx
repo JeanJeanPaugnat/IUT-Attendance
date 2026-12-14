@@ -1,49 +1,47 @@
 // Squelettes affichés pendant le chargement (loading.tsx).
-const shimmer =
-  "before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-white/60 before:to-transparent";
+import { Orbe } from "@/components/effets/Orbe";
 
-export function EnteteSkeleton() {
+const BLOC = "t-skel rounded-lg bg-white/8";
+
+function EnteteSkeleton() {
   return (
     <div className="flex items-center justify-between gap-4">
       <div className="space-y-2">
-        <div className="h-4 w-32 rounded-md bg-muted" />
-        <div className="h-7 w-48 rounded-md bg-muted" />
+        <div className={`${BLOC} h-3 w-32`} />
+        <div className={`${BLOC} h-8 w-52`} />
       </div>
-      <div className="size-11 rounded-full bg-muted" />
+      <div className={`${BLOC} size-11 rounded-full`} />
     </div>
   );
 }
 
-export function CarteCoursSkeleton() {
+/** Carte du cours en attente : l'orbe tourne au centre. */
+function CarteCoursSkeleton() {
   return (
-    <div className="space-y-5 rounded-3xl bg-primary/20 p-5">
-      <div className="h-4 w-20 rounded-md bg-primary/20" />
-      <div className="space-y-2">
-        <div className="h-6 w-40 rounded-md bg-primary/20" />
-        <div className="h-4 w-28 rounded-md bg-primary/20" />
-      </div>
-      <div className="h-4 w-56 rounded-md bg-primary/20" />
+    <div className="surface relative grid h-44 place-items-center overflow-hidden rounded-[28px] bg-linear-to-br from-violet-500/15 to-sky-500/5">
+      <Orbe state="working" size={64} aria-label="Chargement du cours" />
     </div>
   );
 }
 
-export function LigneEleveSkeleton() {
-  return (
-    <li className="flex items-center gap-3 p-3">
-      <div className="size-10 rounded-full bg-muted" />
-      <div className="h-4 flex-1 rounded-md bg-muted" />
-      <div className="h-5 w-8 rounded-full bg-muted" />
-    </li>
-  );
-}
-
-export function ListeElevesSkeleton() {
+function ListeElevesSkeleton() {
   return (
     <div className="space-y-4">
-      <div className="h-6 w-32 rounded-md bg-muted" />
-      <ul className="divide-y rounded-2xl border">
+      <div className="grid grid-cols-3 gap-2">
+        {Array.from({ length: 3 }, (_, i) => (
+          <div key={i} className={`${BLOC} h-20 rounded-2xl`} />
+        ))}
+      </div>
+      <ul className="surface divide-y overflow-hidden rounded-[28px]">
         {Array.from({ length: 6 }, (_, i) => (
-          <LigneEleveSkeleton key={i} />
+          <li key={i} className="flex items-center gap-3 p-3">
+            <div className={`${BLOC} size-12 rounded-full`} />
+            <div className="flex-1 space-y-2">
+              <div className={`${BLOC} h-4 w-24`} />
+              <div className={`${BLOC} h-3 w-32`} />
+            </div>
+            <div className={`${BLOC} h-12 w-34 rounded-2xl sm:w-64`} />
+          </li>
         ))}
       </ul>
     </div>
@@ -52,11 +50,7 @@ export function ListeElevesSkeleton() {
 
 export function AccueilSkeleton() {
   return (
-    <main
-      className={`${shimmer} relative mx-auto min-h-dvh max-w-2xl space-y-6 overflow-hidden p-4`}
-      aria-busy="true"
-      aria-label="Chargement"
-    >
+    <main className="mx-auto min-h-dvh max-w-2xl space-y-6 p-4" aria-busy="true" aria-label="Chargement">
       <EnteteSkeleton />
       <CarteCoursSkeleton />
       <ListeElevesSkeleton />
@@ -66,15 +60,11 @@ export function AccueilSkeleton() {
 
 export function AccueilEtudiantSkeleton() {
   return (
-    <main
-      className={`${shimmer} relative mx-auto min-h-dvh max-w-md space-y-6 overflow-hidden p-4`}
-      aria-busy="true"
-      aria-label="Chargement"
-    >
+    <main className="mx-auto min-h-dvh max-w-md space-y-6 p-4" aria-busy="true" aria-label="Chargement">
       <EnteteSkeleton />
       <CarteCoursSkeleton />
-      <div className="h-20 rounded-2xl bg-muted" />
-      <div className="h-12 rounded-lg bg-muted" />
+      <div className={`${BLOC} aspect-square rounded-[28px]`} />
+      <div className={`${BLOC} h-14 rounded-2xl`} />
     </main>
   );
 }

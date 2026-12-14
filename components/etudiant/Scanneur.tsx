@@ -2,9 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import QrScanner from "qr-scanner";
-import { CircleAlert, CircleCheck, Clock3 } from "lucide-react";
+import { Clock3 } from "lucide-react";
 import { scannerQr, type ResultatScan } from "@/app/lib/actions-etudiant";
 import { initiales } from "@/app/lib/format";
+import { CheckSucces } from "@/components/effets/CheckSucces";
+import { Chiffre } from "@/components/effets/Chiffre";
+import { Halo } from "@/components/effets/Halo";
+import { MessageErreur } from "@/components/MessageErreur";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +28,8 @@ export function Scanneur({ coursUid, presents, total }: ScanneurProps) {
   const video = useRef<HTMLVideoElement>(null);
   const [compte, setCompte] = useState({ presents, total });
   const [dernier, setDernier] = useState<ResultatScan>();
+  // Numéro de scan : chaque résultat rejoue son animation d'entrée.
+  const [tour, setTour] = useState(0);
   const [scannes, setScannes] = useState<EleveScanne[]>([]);
   const [erreurCamera, setErreurCamera] = useState<string>();
 
@@ -42,6 +48,7 @@ export function Scanneur({ coursUid, presents, total }: ScanneurProps) {
       try {
         const resultat = await scannerQr(coursUid, jeton);
         setDernier(resultat);
+        setTour((n) => n + 1);
         if (resultat.succes) {
           navigator.vibrate?.(80);
           setCompte({ presents: resultat.presents, total: resultat.total });
@@ -51,6 +58,7 @@ export function Scanneur({ coursUid, presents, total }: ScanneurProps) {
         }
       } catch {
         setDernier({ succes: false, message: "Connexion perdue : rescanne." });
+        setTour((n) => n + 1);
         jetonsLus.current.delete(jeton);
       } finally {
         enCours.current = false;
@@ -71,29 +79,32 @@ export function Scanneur({ coursUid, presents, total }: ScanneurProps) {
 
   return (
     <div className="space-y-4">
-      <p className="text-center text-lg font-semibold" aria-live="polite">
-        {compte.presents} / {compte.total} présents
+      <p className="text-center" aria-live="polite">
+        <Chiffre valeur={compte.presents} className="font-mono text-5xl font-semibold text-present" />
+        <span className="font-mono text-2xl text-muted-foreground"> / {compte.total}</span>
+        <span className="block text-sm text-muted-foreground">présents</span>
       </p>
 
       {erreurCamera ? (
-        <p role="alert" className="flex items-center gap-2 rounded-2xl bg-muted p-4 text-sm text-destructive">
-          <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
-          {erreurCamera}
-        </p>
+        <MessageErreur>{erreurCamera}</MessageErreur>
       ) : (
-        <div className="overflow-hidden rounded-3xl bg-black">
-          <video ref={video} muted playsInline className="aspect-square w-full object-cover" />
-        </div>
+        <Halo colorVariant="ocean" borderRadius={32}>
+          <div className="overflow-hidden rounded-[32px] bg-black">
+            <video ref={video} muted playsInline className="aspect-square w-full object-cover" />
+          </div>
+        </Halo>
       )}
 
-      {dernier && <DernierScan resultat={dernier} />}
+      {dernier && <DernierScan key={tour} resultat={dernier} />}
 
       {scannes.length > 0 && (
         <section className="space-y-2">
-          <h2 className="text-sm font-medium text-muted-foreground">Scannés ({scannes.length})</h2>
-          <ul className="divide-y rounded-2xl border">
+          <h2 className="px-1 font-mono text-xs tracking-widest text-muted-foreground uppercase">
+            Scannés · {scannes.length}
+          </h2>
+          <ul className="surface divide-y overflow-hidden rounded-3xl">
             {scannes.map((eleve) => (
-              <li key={eleve.id} className="flex items-center gap-3 p-2">
+              <li key={eleve.id} className="t-toast-in flex items-center gap-3 p-2.5">
                 <PhotoEleve eleve={eleve} className="size-9" />
                 <span className="truncate text-sm">
                   {eleve.prenom} <span className="uppercase">{eleve.nom}</span>
@@ -112,7 +123,7 @@ function PhotoEleve({ eleve, className }: { eleve: EleveScanne; className?: stri
     <Avatar className={className}>
       {/* Pas de photo : la route répond 404 et les initiales s'affichent. */}
       <AvatarImage src={`/photos/${eleve.id}`} alt="" />
-      <AvatarFallback>{initiales(eleve.prenom, eleve.nom)}</AvatarFallback>
+      <AvatarFallback className="bg-secondary font-semibold">{initiales(eleve.prenom, eleve.nom)}</AvatarFallback>
     </Avatar>
   );
 }
@@ -120,33 +131,28 @@ function PhotoEleve({ eleve, className }: { eleve: EleveScanne; className?: stri
 /** Le dernier QR lu : la photo en grand pour comparer avec le visage de l'élève. */
 function DernierScan({ resultat }: { resultat: ResultatScan }) {
   if (!resultat.succes) {
-    return (
-      <p role="alert" className="flex items-center gap-2 rounded-2xl bg-red-100 p-4 text-sm text-red-900 dark:bg-red-950 dark:text-red-100">
-        <CircleAlert className="size-5 shrink-0" aria-hidden="true" />
-        {resultat.message}
-      </p>
-    );
+    return <MessageErreur className="py-4">{resultat.message}</MessageErreur>;
   }
 
   const retard = resultat.statut === "retard";
-  const Icone = retard ? Clock3 : CircleCheck;
   return (
     <div
       role="status"
       className={cn(
-        "flex items-center gap-4 rounded-2xl p-4",
-        retard
-          ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100"
-          : "bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-100",
+        "surface t-toast-in flex items-center gap-4 rounded-3xl bg-linear-to-r to-transparent p-4",
+        retard ? "from-retard/20" : "from-present/20",
       )}
     >
-      <PhotoEleve eleve={resultat.eleve} className="size-20" />
+      <PhotoEleve
+        eleve={resultat.eleve}
+        className={cn("size-20 ring-2 ring-offset-2 ring-offset-card", retard ? "ring-retard" : "ring-present")}
+      />
       <div className="min-w-0 space-y-1">
         <p className="truncate text-lg font-semibold">
           {resultat.eleve.prenom} <span className="uppercase">{resultat.eleve.nom}</span>
         </p>
-        <p className="flex items-center gap-1.5 text-sm">
-          <Icone className="size-4" aria-hidden="true" />
+        <p className={cn("flex items-center gap-1.5 text-sm font-medium", retard ? "text-retard" : "text-present")}>
+          {retard ? <Clock3 className="size-4" aria-hidden="true" /> : <CheckSucces className="size-4" />}
           {resultat.dejaScanne ? "Déjà scanné" : retard ? "En retard" : "Présent"}
         </p>
       </div>
