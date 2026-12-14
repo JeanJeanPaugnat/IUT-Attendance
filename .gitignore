@@ -40,3 +40,7 @@ next-env.d.ts
 /supabase/*
 !/supabase/schema.sql
 !/supabase/migrations/
+
+# Skills transitions.dev (réinstallables via skills-lock.json, licence sans redistribution)
+.agents/
+.claude/skills/
