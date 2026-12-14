@@ -15,6 +15,7 @@ import { headers } from 'next/headers';
 import { getCoursDuJour, OUVERTURE_AVANT_MS, type CoursActuel } from './calendar';
 import { sql } from './db';
 import type { Cours, Etudiant, StatutPresence } from './definitions';
+import { estCompteDeTest } from './mode-test';
 
 /** Le QR d'un élève change à ce rythme. */
 export const ROTATION_QR_MS = 10 * 1000;
@@ -41,10 +42,14 @@ export function concerne(cours: Cours, etudiant: Pick<Etudiant, 'annee' | 'group
 
 /**
  * On ne pointe que pendant le créneau (ouvert 15 min avant le début).
- * En développement, toujours ouvert pour pouvoir tester à n'importe quelle heure.
+ * Un compte de test (voir mode-test.ts) peut pointer à n'importe quelle heure.
  */
-export function estOuvert(cours: Cours, maintenant: Date = new Date()): boolean {
-  if (process.env.NODE_ENV !== 'production') return true;
+export function estOuvert(
+  cours: Cours,
+  etudiant: Pick<Etudiant, 'email'>,
+  maintenant: Date = new Date(),
+): boolean {
+  if (estCompteDeTest(etudiant.email)) return true;
   const t = maintenant.getTime();
   return cours.debut.getTime() - OUVERTURE_AVANT_MS <= t && t < cours.fin.getTime();
 }

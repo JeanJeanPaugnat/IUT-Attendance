@@ -12,6 +12,8 @@ import {
 } from "@/app/lib/autonomie";
 import { lireDateParis } from "@/app/lib/calendar";
 import { getEtudiantConnecte } from "@/app/lib/etudiants";
+import { estCompteDeTest } from "@/app/lib/mode-test";
+import { PanneauTestEtudiant } from "@/components/dev/PanneauTestEtudiant";
 import { EtatVide } from "@/components/EtatVide";
 import { MonQr } from "@/components/etudiant/MonQr";
 import { Entete } from "@/components/navigation/Entete";
@@ -21,12 +23,12 @@ import { buttonVariants } from "@/components/ui/button";
 export const metadata: Metadata = { title: "Heure d'autonomie" };
 
 type PageProps = {
-  // Développement uniquement : ?quand=2026-12-03T10:00 pour simuler un autre moment.
+  // Mode test (voir mode-test.ts) : ?quand=2026-12-03T10:00 pour simuler un autre moment.
   searchParams: Promise<{ quand?: string }>;
 };
 
-function lireMaintenant(quand: string | undefined): Date {
-  if (process.env.NODE_ENV === "production" || !quand) return new Date();
+function lireMaintenant(quand: string | undefined, modeTest: boolean): Date {
+  if (!modeTest || !quand) return new Date();
   const date = lireDateParis(quand);
   return Number.isNaN(date.getTime()) ? new Date() : date;
 }
@@ -35,7 +37,8 @@ export default async function Page({ searchParams }: PageProps) {
   const etudiant = await getEtudiantConnecte();
   if (!etudiant) redirect("/etudiant/connexion");
 
-  const maintenant = lireMaintenant((await searchParams).quand);
+  const modeTest = estCompteDeTest(etudiant.email);
+  const maintenant = lireMaintenant((await searchParams).quand, modeTest);
   const autonomie = await getAutonomieActuelle(etudiant, maintenant);
   const [statut, compte] = autonomie
     ? await Promise.all([getStatut(autonomie.cours.uid, etudiant.id), compterPresents(autonomie.cours)])
@@ -43,6 +46,7 @@ export default async function Page({ searchParams }: PageProps) {
 
   return (
     <main className="mx-auto min-h-dvh max-w-md space-y-6 p-4">
+      {modeTest && <PanneauTestEtudiant etudiant={etudiant} maintenant={maintenant} />}
       <Entete
         prenom={etudiant.prenom}
         nom={etudiant.nom}
@@ -53,7 +57,7 @@ export default async function Page({ searchParams }: PageProps) {
       {autonomie && compte ? (
         <>
           <CarteCours cours={autonomie.cours} statut={autonomie.statut} nombreEleves={compte.total} />
-          {estOuvert(autonomie.cours, maintenant) && (
+          {estOuvert(autonomie.cours, etudiant, maintenant) && (
             <>
               <MonQr coursUid={autonomie.cours.uid} statutInitial={statut} rotationMs={ROTATION_QR_MS} />
               <div className="space-y-2">

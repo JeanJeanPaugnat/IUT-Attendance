@@ -5,6 +5,7 @@ import { cache } from 'react';
 import { auth } from '@/auth';
 import { sql } from './db';
 import type { Enseignant } from './definitions';
+import { estCompteDeTest } from './mode-test';
 
 export async function getEnseignantParNomIcs(nomIcs: string): Promise<Enseignant | null> {
   const [enseignant] = await sql<Enseignant[]>`
@@ -36,10 +37,7 @@ export const getCompteConnecte = cache(async function getCompteConnecte(): Promi
 export function peutTester(compte: Enseignant | null): boolean {
   if (!compte) return false;
   if (process.env.NODE_ENV !== 'production') return compte.role === 'admin';
-  const autorises = (process.env.COMPTES_MODE_TEST ?? '')
-    .split(',')
-    .map((email) => email.trim().toLowerCase());
-  return autorises.includes(compte.email.toLowerCase());
+  return estCompteDeTest(compte.email);
 }
 
 /**

@@ -64,7 +64,7 @@ async function getSeance(
   const cours = await getCoursParUid(coursUid);
   if (!cours || !estAutonomie(cours)) return { erreur: 'Cette heure d’autonomie est introuvable.' };
   if (!concerne(cours, etudiant)) return { erreur: 'Cette heure d’autonomie n’est pas celle de ton groupe.' };
-  if (!estOuvert(cours)) return { erreur: 'Cette heure d’autonomie n’a pas lieu maintenant.' };
+  if (!estOuvert(cours, etudiant)) return { erreur: 'Cette heure d’autonomie n’a pas lieu maintenant.' };
   if (!(await estSurLeReseauIut())) {
     return { erreur: 'Connecte-toi au Wi-Fi de l’IUT (eduroam) puis réessaie.' };
   }
