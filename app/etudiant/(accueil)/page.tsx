@@ -37,7 +37,7 @@ export default async function Page({ searchParams }: PageProps) {
   const etudiant = await getEtudiantConnecte();
   if (!etudiant) redirect("/etudiant/connexion");
 
-  const modeTest = estCompteDeTest(etudiant.email);
+  const modeTest = estCompteDeTest(etudiant);
   const maintenant = lireMaintenant((await searchParams).quand, modeTest);
   const autonomie = await getAutonomieActuelle(etudiant, maintenant);
   const [statut, compte] = autonomie

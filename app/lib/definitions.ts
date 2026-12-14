@@ -37,7 +37,8 @@ export type Etudiant = {
   id: string;
   nom: string;
   prenom: string;
-  email: string;
+  /** Pas toujours renseigné (les listes d'élèves n'ont pas d'email). */
+  email: string | null;
   annee: Annee;
   groupe: string | null;
   alternant?: boolean;
