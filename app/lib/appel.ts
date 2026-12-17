@@ -53,9 +53,10 @@ export async function getAppel(coursUid: string): Promise<Appel> {
  * avec ses élèves et l'appel déjà saisi, ou null s'il n'a plus de cours aujourd'hui.
  */
 export async function getCoursAvecEleves(
-  nomIcs: string,
+  nomIcs: string | null,
   maintenant: Date = new Date(),
 ): Promise<CoursAvecEleves | null> {
+  if (!nomIcs) return null;
   const actuel = await getCoursActuel(nomIcs, maintenant);
   if (!actuel) return null;
 

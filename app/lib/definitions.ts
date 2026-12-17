@@ -53,7 +53,7 @@ export type Enseignant = {
   nom: string;
   prenom: string;
   email: string;
-  nomIcs: string;
+  nomIcs: string | null;
   /** « admin » : accès au panneau de test et peut faire l'appel de n'importe quel cours. */
   role: RoleEnseignant;
 

@@ -24,7 +24,7 @@ async function getCompte(email: string): Promise<CompteEnseignant | undefined> {
   const [compte] = await sql<CompteEnseignant[]>`
     SELECT id, email, prenom || ' ' || nom AS name, mot_de_passe AS password
     FROM enseignants
-    WHERE lower(email) = ${email}`;
+    WHERE lower(email) = ${email} AND actif = true`;
   return compte;
 }
 
@@ -32,7 +32,7 @@ async function getCompteParId(id: string): Promise<CompteEnseignant | undefined>
   const [compte] = await sql<CompteEnseignant[]>`
     SELECT id, email, prenom || ' ' || nom AS name, mot_de_passe AS password
     FROM enseignants
-    WHERE id = ${id}`;
+    WHERE id = ${id} AND actif = true`;
   return compte;
 }
 

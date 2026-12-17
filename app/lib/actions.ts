@@ -24,6 +24,10 @@ import {
   creerCompte,
   creerLienActivation,
   getEnseignantParJeton,
+  majEmailEtudiant,
+  modifierCompte,
+  revoquerAccesCompte,
+  supprimerCompte,
 } from './comptes';
 import { sql } from './db';
 import {
@@ -477,4 +481,117 @@ export async function executerRappelsMaintenantAction(
     succes: resume.erreurs === 0,
     message: parties.join(' · '),
   };
+}
+
+// ------------------------------------------------------------------
+// Gestion avancée des utilisateurs (admins & enseignants) + emails étudiants
+// ------------------------------------------------------------------
+
+const ModifierCompteSchema = z.object({
+  id: z.string().uuid(),
+  prenom: z.string().trim().min(1, 'Le prénom est obligatoire.'),
+  nom: z.string().trim().min(1, 'Le nom est obligatoire.'),
+  email: z.string().trim().toLowerCase().email('Email invalide.'),
+  nomIcs: z.string().trim(),
+  role: z.enum(['enseignant', 'admin']),
+  actif: z.boolean(),
+});
+
+export async function modifierCompteAction(
+  _etatPrecedent: EtatAction,
+  formData: FormData,
+): Promise<EtatAction> {
+  const admin = await getAdminConnecte();
+  if (!admin) return { succes: false, message: 'Réservé aux administrateurs.' };
+
+  const donnees = ModifierCompteSchema.safeParse({
+    id: formData.get('id') ?? '',
+    prenom: formData.get('prenom') ?? '',
+    nom: formData.get('nom') ?? '',
+    email: formData.get('email') ?? '',
+    nomIcs: formData.get('nomIcs') ?? '',
+    role: formData.get('role') === 'admin' ? 'admin' : 'enseignant',
+    actif: formData.get('actif') === 'on',
+  });
+  if (!donnees.success) return { succes: false, message: donnees.error.issues[0].message };
+
+  const resultat = await modifierCompte({
+    id: donnees.data.id,
+    prenom: donnees.data.prenom,
+    nom: donnees.data.nom.toUpperCase(),
+    email: donnees.data.email,
+    nomIcs: donnees.data.nomIcs || null,
+    role: donnees.data.role,
+    actif: donnees.data.actif,
+    adminCourantId: admin.id,
+  });
+
+  if (resultat.succes) revalidatePath('/admin/comptes');
+  return resultat;
+}
+
+export async function revoquerAccesCompteAction(
+  _etatPrecedent: EtatAction,
+  formData: FormData,
+): Promise<EtatAction> {
+  const admin = await getAdminConnecte();
+  if (!admin) return { succes: false, message: 'Réservé aux administrateurs.' };
+
+  const id = z.string().uuid().safeParse(formData.get('id'));
+  if (!id.success) return { succes: false, message: 'Compte introuvable.' };
+
+  const ok = await revoquerAccesCompte(id.data);
+  if (!ok) return { succes: false, message: 'Compte introuvable.' };
+
+  revalidatePath('/admin/comptes');
+  return {
+    succes: true,
+    message: 'Identifiants révoqués (mot de passe et passkeys supprimés). Générez un nouveau lien pour réactiver.',
+  };
+}
+
+export async function supprimerCompteAction(
+  _etatPrecedent: EtatAction,
+  formData: FormData,
+): Promise<EtatAction> {
+  const admin = await getAdminConnecte();
+  if (!admin) return { succes: false, message: 'Réservé aux administrateurs.' };
+
+  const id = z.string().uuid().safeParse(formData.get('id'));
+  if (!id.success) return { succes: false, message: 'Compte introuvable.' };
+
+  const resultat = await supprimerCompte(id.data, admin.id);
+  if (resultat.succes) revalidatePath('/admin/comptes');
+  return resultat;
+}
+
+const EmailEtudiantSchema = z.object({
+  etudiantId: z.string().uuid(),
+  email: z.string().trim().toLowerCase(),
+});
+
+export async function majEmailEtudiantAction(
+  _etatPrecedent: EtatAction,
+  formData: FormData,
+): Promise<EtatAction> {
+  const admin = await getAdminConnecte();
+  if (!admin) return { succes: false, message: 'Réservé aux administrateurs.' };
+
+  const donnees = EmailEtudiantSchema.safeParse({
+    etudiantId: formData.get('etudiantId') ?? '',
+    email: formData.get('email') ?? '',
+  });
+  if (!donnees.success) return { succes: false, message: 'Étudiant invalide.' };
+
+  if (donnees.data.email && !z.string().email().safeParse(donnees.data.email).success) {
+    return { succes: false, message: 'Format d’email invalide.' };
+  }
+
+  const resultat = await majEmailEtudiant(donnees.data.etudiantId, donnees.data.email || null);
+  if (resultat.succes) {
+    revalidatePath('/admin/comptes');
+    revalidatePath('/admin/rappels');
+    revalidatePath('/admin/absences');
+  }
+  return resultat;
 }

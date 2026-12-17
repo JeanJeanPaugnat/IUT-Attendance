@@ -145,7 +145,8 @@ export async function getCoursDuJour(jour: Date, annee?: Annee): Promise<Cours[]
 }
 
 /** Les cours d'un enseignant (`enseignants.nom_ics`, ex. « THARAUD Sébastien ») un jour donné. */
-export async function getCoursEnseignant(nomIcs: string, jour: Date): Promise<Cours[]> {
+export async function getCoursEnseignant(nomIcs: string | null, jour: Date): Promise<Cours[]> {
+  if (!nomIcs) return [];
   return (await getCoursDuJour(jour)).filter((c) => c.enseignant === nomIcs);
 }
 
@@ -168,7 +169,7 @@ export type CoursActuel = { cours: Cours; statut: 'en-cours' | 'a-venir' };
  *  - sinon null (plus de cours aujourd'hui).
  */
 export async function getCoursActuel(
-  nomIcs: string,
+  nomIcs: string | null,
   maintenant: Date = new Date(),
 ): Promise<CoursActuel | null> {
   const cours = (await getCoursEnseignant(nomIcs, maintenant)).filter(estAppelable);

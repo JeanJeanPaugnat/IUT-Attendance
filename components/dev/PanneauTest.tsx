@@ -46,8 +46,8 @@ export async function PanneauTest({ prof, maintenant }: PanneauTestProps) {
             className="h-10 rounded-lg border bg-background px-2"
           >
             {enseignants.map((e) => (
-              <option key={e.id} value={e.nomIcs}>
-                {e.nomIcs}
+              <option key={e.id} value={e.nomIcs ?? ""}>
+                {e.nomIcs ?? `${e.prenom} ${e.nom}`}
               </option>
             ))}
           </select>

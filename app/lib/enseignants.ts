@@ -25,7 +25,7 @@ export const getCompteConnecte = cache(async function getCompteConnecte(): Promi
   const [enseignant] = await sql<Enseignant[]>`
     SELECT id, nom, prenom, email, nom_ics AS "nomIcs", role
     FROM enseignants
-    WHERE id = ${id}`;
+    WHERE id = ${id} AND actif = true`;
   return enseignant ?? null;
 });
 

@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS enseignants (
   nom_ics       TEXT UNIQUE,
   role          TEXT NOT NULL DEFAULT 'enseignant'
                 CHECK (role IN ('enseignant', 'admin')),
+  actif         BOOLEAN NOT NULL DEFAULT true,
   -- Lien d'activation à usage unique : empreinte SHA-256 du jeton (jamais le jeton en clair).
   invitation_hash   TEXT UNIQUE,
   invitation_expire TIMESTAMPTZ,
@@ -46,6 +47,7 @@ CREATE TABLE IF NOT EXISTS etudiants (
 ALTER TABLE enseignants ALTER COLUMN mot_de_passe DROP NOT NULL;
 ALTER TABLE enseignants ADD COLUMN IF NOT EXISTS invitation_hash   TEXT UNIQUE;
 ALTER TABLE enseignants ADD COLUMN IF NOT EXISTS invitation_expire TIMESTAMPTZ;
+ALTER TABLE enseignants ADD COLUMN IF NOT EXISTS actif             BOOLEAN NOT NULL DEFAULT true;
 ALTER TABLE etudiants ADD COLUMN IF NOT EXISTS alternant BOOLEAN NOT NULL DEFAULT false;
 DO $$ BEGIN
   ALTER TABLE etudiants ADD CONSTRAINT etudiants_nom_prenom_annee_key UNIQUE (nom, prenom, annee);
