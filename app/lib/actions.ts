@@ -16,6 +16,7 @@ import {
   changerEtatAbsence,
   supprimerAbsence,
 } from './admin-absences';
+import { executerRappelsAutomatiques, majParametresRappels } from './rappels';
 import { getElevesDuCours } from './appel';
 import { estAppelable, getCoursParUid, lireDateParis } from './calendar';
 import {
@@ -414,4 +415,66 @@ export async function ajouterAbsenceAction(
     revalidatePath('/accueil');
   }
   return resultat;
+}
+
+// ------------------------------------------------------------------
+// Rappels automatiques (admins uniquement)
+// ------------------------------------------------------------------
+
+const ParametresRappelsSchema = z.object({
+  intervalleHeures: z.coerce
+    .number()
+    .int('L’intervalle doit être un nombre entier d’heures.')
+    .min(1, 'Minimum 1 heure.')
+    .max(48, 'Maximum 48 heures.'),
+  actifs: z.boolean(),
+});
+
+export async function enregistrerParametresRappelsAction(
+  _etatPrecedent: EtatAction,
+  formData: FormData,
+): Promise<EtatAction> {
+  const admin = await getAdminConnecte();
+  if (!admin) return { succes: false, message: 'Réservé aux administrateurs.' };
+
+  const donnees = ParametresRappelsSchema.safeParse({
+    intervalleHeures: formData.get('intervalleHeures'),
+    actifs: formData.get('actifs') === 'on',
+  });
+  if (!donnees.success) return { succes: false, message: donnees.error.issues[0].message };
+
+  await majParametresRappels({
+    intervalleHeures: donnees.data.intervalleHeures,
+    actifs: donnees.data.actifs,
+    adminId: admin.id,
+  });
+
+  revalidatePath('/admin/rappels');
+  return {
+    succes: true,
+    message: `Paramètres enregistrés (rappel toutes les ${donnees.data.intervalleHeures} h).`,
+  };
+}
+
+export async function executerRappelsMaintenantAction(
+  _etatPrecedent: EtatAction,
+): Promise<EtatAction> {
+  const admin = await getAdminConnecte();
+  if (!admin) return { succes: false, message: 'Réservé aux administrateurs.' };
+
+  const resume = await executerRappelsAutomatiques({ forcer: true });
+  revalidatePath('/admin/rappels');
+  revalidatePath('/admin/absences');
+
+  const parties = [
+    `${resume.rappelsEnvoyes} rappel(s) < 48h envoyé(s)`,
+    `${resume.expirationsEnvoyees} avis > 48h envoyé(s)`,
+  ];
+  if (resume.ignoresSansEmail) parties.push(`${resume.ignoresSansEmail} sans email`);
+  if (resume.erreurs) parties.push(`${resume.erreurs} erreur(s)`);
+
+  return {
+    succes: resume.erreurs === 0,
+    message: parties.join(' · '),
+  };
 }

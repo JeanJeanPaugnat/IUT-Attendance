@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, UsersRound } from "lucide-react";
+import { BellRing, ClipboardList, UsersRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ONGLETS = [
   { href: "/admin/absences", label: "Absences", icone: ClipboardList },
+  { href: "/admin/rappels", label: "Rappels", icone: BellRing },
   { href: "/admin/comptes", label: "Utilisateurs", icone: UsersRound },
 ];
 
