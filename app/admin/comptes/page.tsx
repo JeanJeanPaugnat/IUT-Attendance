@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { getComptes, type CompteResume } from "@/app/lib/comptes";
 import { getCompteConnecte } from "@/app/lib/enseignants";
 import { BoutonLienActivation } from "@/components/admin/BoutonLienActivation";
@@ -27,18 +25,7 @@ export default async function Page() {
   const comptes = await getComptes();
 
   return (
-    <main className="mx-auto min-h-dvh max-w-2xl space-y-6 p-4">
-      <header className="flex items-center gap-2">
-        <Link
-          href="/accueil"
-          aria-label="Retour à l'accueil"
-          className="grid size-11 place-items-center rounded-full hover:bg-muted"
-        >
-          <ArrowLeft className="size-5" aria-hidden="true" />
-        </Link>
-        <h1 className="text-2xl font-semibold">Comptes enseignants</h1>
-      </header>
-
+    <div className="max-w-2xl space-y-6">
       <FormulaireNouveauCompte />
 
       <section className="space-y-2">
@@ -67,6 +54,6 @@ export default async function Page() {
           })}
         </ul>
       </section>
-    </main>
+    </div>
   );
 }

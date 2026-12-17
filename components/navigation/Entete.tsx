@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LogOut, UsersRound } from "lucide-react";
+import { LogOut, ShieldCheck } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { seDeconnecter } from "@/app/lib/actions";
 import { formaterDate, initiales } from "@/app/lib/format";
@@ -8,7 +8,7 @@ interface EnteteProps {
   prenom: string;
   nom: string;
   date: Date;
-  /** Affiche le lien vers la gestion des comptes. */
+  /** Affiche le lien vers l'espace d'administration. */
   admin?: boolean;
   /** Action du bouton de déconnexion (par défaut : retour à la connexion enseignant). */
   deconnexion?: () => Promise<void>;
@@ -31,8 +31,8 @@ export function Entete({ prenom, nom, date, admin = false, deconnexion = seDecon
 
       <div className="flex items-center gap-1">
         {admin && (
-          <Link href="/admin/comptes" aria-label="Gérer les comptes" title="Gérer les comptes" className={BOUTON_ICONE}>
-            <UsersRound className="size-5" aria-hidden="true" />
+          <Link href="/admin" aria-label="Administration" title="Administration" className={BOUTON_ICONE}>
+            <ShieldCheck className="size-5" aria-hidden="true" />
           </Link>
         )}
         <Avatar className="size-11">

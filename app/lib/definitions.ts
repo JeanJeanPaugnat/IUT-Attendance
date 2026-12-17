@@ -66,3 +66,13 @@ export type Enseignant = {
 export const STATUTS_PRESENCE = ['present', 'retard', 'absent'] as const;
 
 export type StatutPresence = (typeof STATUTS_PRESENCE)[number];
+
+export const ETATS_JUSTIFICATION = ['non_justifiee', 'en_attente', 'justifiee'] as const;
+
+export type EtatJustification = (typeof ETATS_JUSTIFICATION)[number];
+
+export type EtatAbsenceEffectif =
+  | 'non_justifiee'
+  | 'en_attente'
+  | 'non_justifiee_expiree'
+  | 'justifiee';

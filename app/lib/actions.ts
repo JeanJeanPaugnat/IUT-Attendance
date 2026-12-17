@@ -11,8 +11,13 @@ import type {
   RegistrationResponseJSON,
 } from '@simplewebauthn/types';
 import { signIn, signOut } from '@/auth';
+import {
+  ajouterAbsenceManuelle,
+  changerEtatAbsence,
+  supprimerAbsence,
+} from './admin-absences';
 import { getElevesDuCours } from './appel';
-import { estAppelable, getCoursParUid } from './calendar';
+import { estAppelable, getCoursParUid, lireDateParis } from './calendar';
 import {
   consommerLienActivation,
   creerCompte,
@@ -20,7 +25,12 @@ import {
   getEnseignantParJeton,
 } from './comptes';
 import { sql } from './db';
-import { STATUTS_PRESENCE, type StatutPresence } from './definitions';
+import {
+  ETATS_JUSTIFICATION,
+  STATUTS_PRESENCE,
+  type StatutPresence,
+  type TypeCours,
+} from './definitions';
 import { getCompteConnecte } from './enseignants';
 import { enregistrerCreation, optionsConnexion, optionsCreation } from './passkeys';
 
@@ -81,15 +91,30 @@ export async function enregistrerAppel(
   };
 
   try {
-    // Tout ou rien : l'appel et ses exceptions sont remplacés ensemble.
+    // Tout ou rien : l'appel et ses exceptions sont mis à jour sans effacer les justifications admin.
     await sql.begin(async (tx) => {
       await tx`
         INSERT INTO appels ${tx(appel)}
         ON CONFLICT (cours_uid) DO UPDATE SET
           saisi_par = EXCLUDED.saisi_par,
           saisi_le  = now()`;
-      await tx`DELETE FROM presences WHERE cours_uid = ${cours.uid}`;
-      if (exceptions.length) await tx`INSERT INTO presences ${tx(exceptions)}`;
+
+      if (exceptions.length) {
+        const idsExceptions = exceptions.map((e) => e.etudiant_id);
+        await tx`
+          DELETE FROM presences
+          WHERE cours_uid = ${cours.uid}
+            AND NOT (etudiant_id = ANY(${idsExceptions}))`;
+
+        for (const exception of exceptions) {
+          await tx`
+            INSERT INTO presences ${tx(exception)}
+            ON CONFLICT (cours_uid, etudiant_id) DO UPDATE SET
+              statut = EXCLUDED.statut`;
+        }
+      } else {
+        await tx`DELETE FROM presences WHERE cours_uid = ${cours.uid}`;
+      }
     });
   } catch (erreur) {
     console.error('Enregistrement de l’appel impossible :', erreur);
@@ -97,6 +122,7 @@ export async function enregistrerAppel(
   }
 
   revalidatePath('/accueil');
+  revalidatePath('/admin/absences');
   return { succes: true, message: 'Appel enregistré.' };
 }
 
@@ -211,8 +237,13 @@ export async function activerAvecMotDePasse(
 
 export type EtatLien = { succes: boolean; message: string; lien?: string } | null;
 
+async function getAdminConnecte() {
+  const compte = await getCompteConnecte();
+  return compte?.role === 'admin' ? compte : null;
+}
+
 async function estAdmin(): Promise<boolean> {
-  return (await getCompteConnecte())?.role === 'admin';
+  return (await getAdminConnecte()) !== null;
 }
 
 const NouveauCompteSchema = z.object({
@@ -270,4 +301,117 @@ export async function genererLienActivation(
   const lien = await creerLienActivation(id.data);
   revalidatePath('/admin/comptes');
   return { succes: true, message: 'Lien valable 7 jours, à usage unique :', lien };
+}
+
+// ------------------------------------------------------------------
+// Administration des absences (admins uniquement)
+// ------------------------------------------------------------------
+
+const EtatJustificationSchema = z.enum(ETATS_JUSTIFICATION);
+
+const ChangerEtatSchema = z.object({
+  coursUid: z.string().min(1),
+  etudiantId: z.string().uuid(),
+  nouvelEtat: EtatJustificationSchema,
+  texte: z.string().trim().min(1, 'Un texte justificatif est obligatoire.'),
+});
+
+export async function changerEtatAbsenceAction(
+  _etatPrecedent: EtatAction,
+  formData: FormData,
+): Promise<EtatAction> {
+  const admin = await getAdminConnecte();
+  if (!admin) return { succes: false, message: 'Réservé aux administrateurs.' };
+
+  const donnees = ChangerEtatSchema.safeParse({
+    coursUid: formData.get('coursUid') ?? '',
+    etudiantId: formData.get('etudiantId') ?? '',
+    nouvelEtat: formData.get('nouvelEtat') ?? '',
+    texte: formData.get('texte') ?? '',
+  });
+  if (!donnees.success) return { succes: false, message: donnees.error.issues[0].message };
+
+  const resultat = await changerEtatAbsence({
+    ...donnees.data,
+    adminId: admin.id,
+  });
+  if (resultat.succes) revalidatePath('/admin/absences');
+  return resultat;
+}
+
+const SupprimerAbsenceSchema = z.object({
+  coursUid: z.string().min(1),
+  etudiantId: z.string().uuid(),
+});
+
+export async function supprimerAbsenceAction(
+  _etatPrecedent: EtatAction,
+  formData: FormData,
+): Promise<EtatAction> {
+  const admin = await getAdminConnecte();
+  if (!admin) return { succes: false, message: 'Réservé aux administrateurs.' };
+
+  const donnees = SupprimerAbsenceSchema.safeParse({
+    coursUid: formData.get('coursUid') ?? '',
+    etudiantId: formData.get('etudiantId') ?? '',
+  });
+  if (!donnees.success) return { succes: false, message: 'Absence invalide.' };
+
+  const ok = await supprimerAbsence(donnees.data.coursUid, donnees.data.etudiantId);
+  if (!ok) return { succes: false, message: 'Absence introuvable.' };
+
+  revalidatePath('/admin/absences');
+  revalidatePath('/accueil');
+  return { succes: true, message: 'Absence supprimée définitivement (aucune trace conservée).' };
+}
+
+const AjouterAbsenceSchema = z.object({
+  etudiantId: z.string().uuid('Sélectionnez un étudiant.'),
+  modeCours: z.enum(['existant', 'manuel']),
+  coursUidExistant: z.string().trim().optional(),
+  coursCode: z.string().trim().optional(),
+  coursType: z.enum(['CM', 'TD', 'TP', 'Autonomie', 'Autre']).optional(),
+  coursDebut: z.string().trim().optional(),
+  etat: EtatJustificationSchema,
+  texte: z.string().trim().min(1, 'Un texte d’accompagnement est obligatoire.'),
+});
+
+export async function ajouterAbsenceAction(
+  _etatPrecedent: EtatAction,
+  formData: FormData,
+): Promise<EtatAction> {
+  const admin = await getAdminConnecte();
+  if (!admin) return { succes: false, message: 'Réservé aux administrateurs.' };
+
+  const donnees = AjouterAbsenceSchema.safeParse({
+    etudiantId: formData.get('etudiantId') ?? '',
+    modeCours: formData.get('modeCours') === 'manuel' ? 'manuel' : 'existant',
+    coursUidExistant: formData.get('coursUidExistant') ?? '',
+    coursCode: formData.get('coursCode') ?? '',
+    coursType: formData.get('coursType') || 'TD',
+    coursDebut: formData.get('coursDebut') ?? '',
+    etat: formData.get('etat') || 'non_justifiee',
+    texte: formData.get('texte') ?? '',
+  });
+  if (!donnees.success) return { succes: false, message: donnees.error.issues[0].message };
+
+  const { modeCours, coursUidExistant, coursCode, coursType, coursDebut, ...reste } = donnees.data;
+  if (modeCours === 'existant' && !coursUidExistant) {
+    return { succes: false, message: 'Sélectionnez un cours ou choisissez la saisie manuelle.' };
+  }
+
+  const resultat = await ajouterAbsenceManuelle({
+    ...reste,
+    coursUidExistant: modeCours === 'existant' ? coursUidExistant : undefined,
+    coursCode: modeCours === 'manuel' ? coursCode : undefined,
+    coursType: modeCours === 'manuel' ? (coursType as TypeCours) : undefined,
+    coursDebut: modeCours === 'manuel' && coursDebut ? lireDateParis(coursDebut) : undefined,
+    adminId: admin.id,
+  });
+
+  if (resultat.succes) {
+    revalidatePath('/admin/absences');
+    revalidatePath('/accueil');
+  }
+  return resultat;
 }

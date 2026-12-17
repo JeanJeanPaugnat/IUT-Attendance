@@ -83,15 +83,50 @@ CREATE INDEX IF NOT EXISTS appels_debut_idx ON appels (cours_debut);
 --  Un élève inscrit au cours sans ligne ici était présent.
 -- -------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS presences (
-  cours_uid    TEXT NOT NULL REFERENCES appels (cours_uid) ON DELETE CASCADE,
-  etudiant_id  UUID NOT NULL REFERENCES etudiants (id) ON DELETE CASCADE,
-  statut       TEXT NOT NULL
-               CHECK (statut IN ('absent', 'retard', 'excuse')),
+  cours_uid           TEXT NOT NULL REFERENCES appels (cours_uid) ON DELETE CASCADE,
+  etudiant_id         UUID NOT NULL REFERENCES etudiants (id) ON DELETE CASCADE,
+  statut              TEXT NOT NULL
+                      CHECK (statut IN ('absent', 'retard', 'excuse')),
+  etat_justification  TEXT NOT NULL DEFAULT 'non_justifiee'
+                      CHECK (etat_justification IN ('non_justifiee', 'en_attente', 'justifiee')),
+  motif_justification TEXT,
+  cree_le             TIMESTAMPTZ NOT NULL DEFAULT now(),
+  cree_par            UUID REFERENCES enseignants (id) ON DELETE SET NULL,
+  modifie_le          TIMESTAMPTZ,
+  modifie_par         UUID REFERENCES enseignants (id) ON DELETE SET NULL,
   PRIMARY KEY (cours_uid, etudiant_id)        -- un seul statut par élève et par cours
 );
 
+ALTER TABLE presences
+  ADD COLUMN IF NOT EXISTS etat_justification TEXT NOT NULL DEFAULT 'non_justifiee'
+    CHECK (etat_justification IN ('non_justifiee', 'en_attente', 'justifiee')),
+  ADD COLUMN IF NOT EXISTS motif_justification TEXT,
+  ADD COLUMN IF NOT EXISTS cree_le TIMESTAMPTZ NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS cree_par UUID REFERENCES enseignants (id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS modifie_le TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS modifie_par UUID REFERENCES enseignants (id) ON DELETE SET NULL;
+
 -- Bilans : « toutes les absences d'un élève »
 CREATE INDEX IF NOT EXISTS presences_etudiant_idx ON presences (etudiant_id);
+CREATE INDEX IF NOT EXISTS presences_etat_justification_idx ON presences (statut, etat_justification);
+
+CREATE TABLE IF NOT EXISTS presences_historique (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  cours_uid    TEXT NOT NULL,
+  etudiant_id  UUID NOT NULL,
+  action       TEXT NOT NULL CHECK (action IN ('ajout', 'changement_etat')),
+  ancien_etat  TEXT,
+  nouvel_etat  TEXT NOT NULL,
+  texte        TEXT NOT NULL,
+  auteur_id    UUID REFERENCES enseignants (id) ON DELETE SET NULL,
+  cree_le      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  FOREIGN KEY (cours_uid, etudiant_id)
+    REFERENCES presences (cours_uid, etudiant_id)
+    ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS presences_historique_presence_idx
+  ON presences_historique (cours_uid, etudiant_id, cree_le DESC);
 
 
 -- -------------------------------------------------------------
@@ -121,4 +156,5 @@ ALTER TABLE enseignants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE etudiants   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE appels      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE presences   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE presences_historique ENABLE ROW LEVEL SECURITY;
 ALTER TABLE passkeys    ENABLE ROW LEVEL SECURITY;
